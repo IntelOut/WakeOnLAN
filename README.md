@@ -54,7 +54,7 @@ pip install flet
 pip install flet
 flet build apk \
   --icon assets/icon.png \
-  --build-version 0.5.0 \
+  --build-version 0.5.1 \
 ***REMOVED***
 ***REMOVED*** \
   --orientation portrait
