@@ -29,11 +29,9 @@ jobs:
       - name: Build APK
         run: |
           flet build apk \
-            --icon assets/icon.png \
             --build-version ${GITHUB_REF_NAME%%-*} \
             --build-number ${{ github.run_number }} \
-          ***REMOVED*** \
-            --orientation portrait
+          ***REMOVED***
 
       - name: Create Release
         uses: softprops/action-gh-release@v2

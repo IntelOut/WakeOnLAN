@@ -97,11 +97,9 @@ pip install flet cryptography
 ***REMOVED***
 pip install flet cryptography
 flet build apk \
-  --icon assets/icon.png \
   --build-version 0.6.0 \
 ***REMOVED***
-***REMOVED*** \
-  --orientation portrait
+***REMOVED***
 ***REMOVED***
 APK появится в `build/apk/`.
 
