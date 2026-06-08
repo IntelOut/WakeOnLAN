@@ -64,7 +64,18 @@ jobs:
           flet build apk --yes \
             --build-version ${GITHUB_REF_NAME%%-*} \
             --build-number ${{ github.run_number }} \
-          ***REMOVED***
+          ***REMOVED*** \
+            --project-name WakeOnLAN
+
+      - name: Smoke test — verify APK exists
+        run: |
+          if ls build/apk/*.apk 1>/dev/null 2>&1; then
+            echo "APK found:"
+            ls -lh build/apk/*.apk
+          else
+            echo "ERROR: No APK found in build/apk/"
+            exit 1
+          fi
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
