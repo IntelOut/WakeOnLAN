@@ -1,0 +1,52 @@
+"""Crash log utilities for in-app error viewing."""
+
+import os
+import sys
+import traceback
+from datetime import datetime
+
+CRASH_LOG = "crash.log"
+
+
+def _data_dir() -> str:
+    return os.environ.get("WOL_DATA_DIR", os.path.join(os.path.expanduser("~"), ".wol_data"))
+
+
+def _path() -> str:
+    return os.path.join(_data_dir(), CRASH_LOG)
+
+
+def setup_handler():
+    """Install sys.excepthook that writes crashes to a file."""
+    try:
+        os.makedirs(os.path.dirname(_path()), exist_ok=True)
+
+        def handler(exc_type, exc_value, exc_tb):
+            try:
+                with open(_path(), "a", encoding="utf-8") as f:
+                    f.write(f"\n=== {datetime.now()} ===\n")
+                    traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
+            except Exception:
+                pass
+
+        sys.excepthook = handler
+    except Exception:
+        pass
+
+
+def read() -> str | None:
+    """Return the crash log content if it exists, else None."""
+    if not os.path.exists(_path()):
+        return None
+    with open(_path(), encoding="utf-8") as f:
+        content = f.read().strip()
+    return content if content else None
+
+
+def clear():
+    """Delete the crash log file if it exists."""
+    try:
+        if os.path.exists(_path()):
+            os.remove(_path())
+    except Exception:
+        pass
