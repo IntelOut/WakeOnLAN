@@ -110,64 +110,6 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 | **Category** | `Tools` |
 | **Tags** | `Wake-on-LAN`, `WOL`, `Network Tools` |
 
-### Full description (English)
-
-> WakeOnLAN is a simple utility to wake up devices on your local network
-> using the Wake-on-LAN protocol.
->
-> Features:
-> - Send WOL magic packets with one tap
-> - Save your devices with custom names, IP addresses and ports
-> - MAC address auto-formatting and validation
-> - Material 3 dark theme
-> - Edit or delete saved devices
->
-> WakeOnLAN works by sending UDP broadcast packets on your local network.
-> The target device must support Wake-on-LAN and be connected to the same
-> local network.
-
-### Legal Documents
-
-- [LICENSE](LICENSE) — Лицензионное соглашение / License Agreement (bilingual EN/RU)
-- [PRIVACY_POLICY.md](PRIVACY_POLICY.md) — Политика конфиденциальности / Privacy Policy (bilingual EN/RU)
-- [USER_AGREEMENT.md](USER_AGREEMENT.md) — Link to License Agreement
-
-### Data Safety (Google Play Console)
-
-При заполнении раздела **Data Safety** укажите:
-
-| Вопрос | Ответ |
-|***REMOVED***|***REMOVED***|
-| Does your app collect or share any personal data? | **No** |
-| Is all data encrypted in transit? | **Not applicable** — UDP broadcast, local network only |
-| Can users request data deletion? | **Yes** — data is stored locally, user can delete devices or clear app data |
-
-### Permissions
-
-- `INTERNET` — требуется для UDP-сокетов (WOL magic packet)
-- `ACCESS_NETWORK_STATE` — добавляется Flet автоматически, не используется
-
-Permissions добавляются автоматически Flet при сборке APK.
-
-### Content Rating
-
-- **Rating**: Everyone (Для всех)
-- **Category**: Utility / Tools
-
-### Screenshots
-
-- Формат: 9:16 portrait
-- Количество: 2–8 штук
-- Актуальные скриншоты: `screenshots/`
-
-### Feature Graphic
-
-`assets/feature_graphic.png` (1024×500)
-
-### App Icon
-
-`assets/icon.png` (1024×1024) — автоматически используется Flet как adaptive icon foreground.
-
 ***REMOVED***
 
 ## Безопасность
