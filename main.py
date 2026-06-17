@@ -2,15 +2,15 @@
 
 import flet as ft
 
+from wol_app.crash import read as read_crash
+from wol_app.crash import setup_handler as setup_crash_handler
 from wol_app.ui import WolApp
 
 
 def main(page: ft.Page):
-    """Configure the page and launch the WolApp UI.
+    """Configure the page and launch the WolApp UI."""
+    setup_crash_handler()
 
-    Sets Material 3 theme with system dark/light mode and an indigo
-    colour scheme, then hands control to `WolApp`.
-    """
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.SYSTEM
     page.padding = 0
@@ -35,7 +35,7 @@ def main(page: ft.Page):
         page.window.min_width = 360
         page.window.min_height = 500
 
-    WolApp(page)
+    WolApp(page, read_crash())
 
 
 if __name__ == "__main__":

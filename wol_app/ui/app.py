@@ -21,12 +21,50 @@ def _parse_port(raw: str) -> int | None:
 class WolApp:
     """Root controller that owns all UI controls and event handlers."""
 
-    def __init__(self, page: ft.Page):
+    def __init__(self, page: ft.Page, crash_log: str | None = None):
         self.page = page
         self._sending = False
         self._editing = -1
         self._snackbar: ft.SnackBar | None = None
+        self._crash_log = crash_log
         self._build_ui()
+        if crash_log:
+            self._show_crash_badge(crash_log)
+
+    def _show_crash_badge(self, log: str):
+        self._show_snack("Crash log available — long-press icon to view", True)
+
+    def _show_crash_dialog(self, log: str):
+        dlg: ft.AlertDialog = ft.AlertDialog(
+            title=ft.Text("Crash Log", weight=ft.FontWeight.W_700),
+            content=ft.Container(
+                ft.Column([
+                    ft.Text(log, size=11, font_family="monospace", selectable=True),
+                ], scroll=ft.ScrollMode.AUTO),
+                height=400,
+            ),
+            actions=[
+                ft.TextButton("Clear", on_click=lambda _: self._clear_crash_and_close(dlg)),
+                ft.TextButton("Close", on_click=lambda _: self._close_dlg(dlg)),
+            ],
+        )
+        self.page.show_dialog(dlg)
+        self.page.update()
+
+    def _clear_crash_and_close(self, dlg):
+        dlg.open = False
+        self.page.pop_dialog()
+        self._crash_log = None
+        try:
+            from wol_app import crash
+            crash.clear()
+        except Exception:
+            pass
+
+    def _close_dlg(self, dlg):
+        dlg.open = False
+        self.page.pop_dialog()
+        self.page.update()
 
     def _build_ui(self):
         self.mac = ft.TextField(
@@ -87,7 +125,11 @@ class WolApp:
                     ft.Container(
                         ft.Column([
                             ft.Row([
-                                ft.Image(src="icon.png", width=64, height=64),
+                                ft.GestureDetector(
+                                    content=ft.Image(src="icon.png", width=64, height=64),
+                                    on_long_press=lambda _: self._show_crash_dialog(self._crash_log)
+                                    if self._crash_log else None,
+                                ),
                                 ft.Column([
                                     ft.Text("WakeOnLAN", size=20, weight=ft.FontWeight.W_700),
                                     ft.Text("Just another Wake-on-LAN utility", size=12,
