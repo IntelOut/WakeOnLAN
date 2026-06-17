@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] — 2026-06-17
+
+### Added
+- `wol_app/crypto.py` — AES-256-GCM encryption with device-bound key derivation (HWID + random salt via PBKDF2)
+- `tests/test_crypto.py` — 17 tests for salt, key derivation, encrypt/decrypt roundtrip, wrong key, tampered data
+- Button flash feedback — Save and Wake buttons flash `GREY_400` on press
+- `requirements.txt` / `requirements-dev.txt` — added `cryptography>=44.0`
+
+### Changed
+- `wol_app/storage.py` — devices encrypted with AES-256-GCM before writing to disk
+- `tests/test_storage.py` — module docstring and corrupted-data test updated for encrypted format
+- `README.md` — project structure and security section updated for encryption
+- Version bumped to 0.2.0 (minor — breaking change to storage format)
+
 ## [0.1.2] — 2026-06-17
 
 ### Added
