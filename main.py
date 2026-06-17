@@ -12,7 +12,7 @@ def main(page: ft.Page):
     setup_crash_handler()
 
     page.title = "WakeOnLAN"
-    page.theme_mode = ft.ThemeMode.SYSTEM
+    page.theme_mode = ft.ThemeMode.DARK
     page.padding = 0
     page.theme = ft.Theme(
         color_scheme=ft.ColorScheme(
