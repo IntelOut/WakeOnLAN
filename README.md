@@ -71,13 +71,6 @@ flet build apk --project-name WakeOnLAN \
 
 APK появится в `build/apk/`.
 
-> **Примечание**: WOL использует UDP broadcast. На Android 9+ может потребоваться
-> `--android-manifest-changes` для добавления `android:usesCleartextTraffic="true"`
-> в `AndroidManifest.xml`:
-> ```
-> flet build apk --android-manifest-changes '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true"/></manifest>'
-> ```
-
 ---
 
 ## Автоматические сборки и релизы
