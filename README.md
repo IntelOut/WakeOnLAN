@@ -1,7 +1,7 @@
 # WakeOnLAN
 
 Мобильное приложение для отправки Wake-on-LAN magic-пакетов через UDP broadcast.
-Поддерживает сохранение устройств с шифрованием, тёмную/светлую тему, RU/EN локализацию, редактирование и per-device IP/порт.
+Сохранение устройств в JSON, Material 3, тёмная/светлая тема (системная).
 
 [![Test](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml)
 
@@ -10,125 +10,76 @@
 ## Функции
 
 - Отправка WOL magic packet по UDP broadcast
-- Сохранение устройств в зашифрованный список (AES-256 через PBKDF2 + Fernet)
-- Редактирование и удаление устройств (свайп / кнопка)
-- Per-device IP и порт, автоматическая подстановка при клике
-- Валидация MAC-адреса в реальном времени, автоформатирование
-- Валидация приватных IP (только локальная сеть: 10.x, 172.16-31.x, 192.168.x)
-- Валидация порта (1-65535)
-- Тёмная/светлая тема (переключатель в AppBar)
-- RU/EN локализация (переключатель в AppBar)
-- ProgressRing + "Sending..." при отправке, Empty State для пустого списка
-- Навигационный drawer с Privacy Policy и User Agreement (по языку)
-- Просмотр лога приложения с очисткой
-- Асинхронный таймаут (10с) и correlation ID при отправке
-- Адаптивно под Android (APK) и Windows
+- Сохранение нескольких устройств с именем и per-device IP/порт
+- Автоформатирование и валидация MAC-адреса
+- Редактирование и удаление сохранённых устройств
+- Material 3 (системная тёмная/светлая тема)
+- ProgressRing при отправке, SnackBar с результатом
+- Асинхронная отправка с таймаутом 10с
 
 ***REMOVED***
 
 ## Структура проекта
 
 ***REMOVED***
-├── main.py                  # Точка входа
-├── wol_app/
-│   ├── __init__.py           # Пакет
-│   ├── config.py             # Константы, версия, ссылки на политики
-│   ├── models.py             # Device dataclass
-│   ├── protocol.py           # WOL-функции (MAC, magic packet, отправка)
-│   ├── storage.py            # Шифрование, загрузка/сохранение данных, миграция
-│   ├── strings.py            # i18n (EN/RU)
-│   ├── logging_setup.py      # Настройка логирования и Sentry
-│   └── ui/
-│       ├── __init__.py       # Re-export WolApp
-│       ├── app.py            # WolApp — основной класс UI
-│       ├── widgets.py        # Переиспользуемые виджеты
-│       ├── dialogs.py        # Диалоги (удаление, просмотр лога)
-│       └── widgets.py        # Переиспользуемые виджеты
-├── assets/
-│   ├── icon.png              # Иконка приложения (Android)
-│   ├── icon.ico              # Иконка приложения (Windows)
-│   ├── icon256.png           # Иконка 256×256
-│   └── feature_graphic.png   # Графика для Google Play (1024×500)
-├── tests/
-│   ├── conftest.py           # Фикстуры (mock_page, patched_storage)
-│   ├── test_protocol.py      # Тесты WOL-протокола
-│   ├── test_storage.py       # Тесты шифрования и Device model
-│   ├── test_ui.py            # Тесты WolApp UI
-│   ├── test_integration.py   # Интеграционные тесты
-│   └── test_e2e.py           # Smoke-тесты виджетов
-├── .github/workflows/test.yml
-├── requirements.txt
-├── requirements-dev.txt
-├── pyproject.toml
-├── AGENTS.md
-└── README.md
+main.py                  # Точка входа
+wol_app/
+  __init__.py
+  config.py              # Версия
+  models.py              # Device dataclass
+  protocol.py            # MAC-валидация, magic packet, отправка
+  storage.py             # JSON-сохранение устройств
+  strings.py             # EN-строки
+  ui/
+    __init__.py           # Re-export WolApp
+    app.py                # WolApp — основной класс UI
+    widgets.py            # Виджеты (карточка устройства)
+assets/
+  icon.png               # Иконка 1024×1024
+  icon256.png             # Иконка 256×256
+  icon.ico                # ICO (для desktop, если нужно)
+  feature_graphic.png     # Графика для Google Play (1024×500)
+tests/
+  conftest.py             # Фикстура patched_storage
+  test_protocol.py        # MAC, normalize, send
+  test_storage.py         # Device model + JSON I/O
+  test_ui.py              # WolApp controller
+  test_integration.py     # Межслойные тесты
+  test_e2e.py             # Smoke-тесты виджетов
 ***REMOVED***
 
 ***REMOVED***
 
-***REMOVED***
+***REMOVED*** APK
 
 ***REMOVED***
-
-При пуше тега в формате `v<version>-<platform>.<build_number>` GitHub Actions собирает приложение и создаёт GitHub Release с артефактами.
-
-| Платформа | Пример тега | Триггер |
-|***REMOVED******REMOVED******REMOVED***--|***REMOVED******REMOVED******REMOVED******REMOVED***-|***REMOVED******REMOVED******REMOVED***|
-| Android   | `v1.2.3-android.1` | Любой тег, содержащий `v*android*` |
-| Windows   | `v1.2.3-windows.1` | Любой тег, содержащий `v*windows*` |
-
-### Как сделать релиз
-
-***REMOVED***
-# Android
-git tag v1.0.0-android.1
-git push origin v1.0.0-android.1
-
-# Windows
-git tag v1.0.0-windows.1
-git push origin v1.0.0-windows.1
-***REMOVED***
-
-После пуша тега:
-1. Workflow запускает сборку соответствующей платформы.
-2. По завершении создаётся GitHub Release с тем же именем, что и тег.
-3. В релиз прикрепляются собранные артефакты (`*.apk` для Android, `*.exe` и сопутствующие файлы для Windows).
-
-**Важно:** `build-version` извлекается из тега автоматически — часть до первого дефиса (с отсечением `v` для Windows). Например, тег `v1.2.3-android.1` → версия `v1.2.3` (Android) / `1.2.3` (Windows).
-
-***REMOVED***
-
-## Запуск на Android
-
-### 1. Через Pydroid 3
-***REMOVED***
-pip install flet cryptography
-***REMOVED***
-Открой `main.py` и нажми **Run**.
-
-### 2. Сборка APK (рекомендуется)
-***REMOVED***
-pip install flet cryptography
+pip install flet
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.7.2 \
+  --build-version 0.1.0 \
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
+
 APK появится в `build/apk/`.
 
-### 3. Через Chaquopy
-Помести `main.py` в `app/src/main/python/` и вызови из Java/Kotlin.
+> **Примечание**: WOL использует UDP broadcast. На Android 9+ может потребоваться
+> `--android-manifest-changes` для добавления `android:usesCleartextTraffic="true"`
+> в `AndroidManifest.xml`:
+> ***REMOVED***
+> flet build apk --android-manifest-changes '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true"/></manifest>'
+> ***REMOVED***
 
 ***REMOVED***
 
-## Запуск на Windows
-
-***REMOVED***
-pip install -r requirements.txt
-python main.py
 ***REMOVED***
 
-Данные сохраняются в `~/.wol_app_data/` (`%USERPROFILE%\.wol_app_data\`).
+При пуше тега `v<version>-android.<number>` GitHub Actions собирает APK
+***REMOVED***
+
+***REMOVED***
+git tag v1.0.0-android.1
+git push origin v1.0.0-android.1
+***REMOVED***
 
 ***REMOVED***
 
@@ -143,16 +94,85 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 
 ## Google Play
 
-- **App title**: `WakeOnLAN` (≤30 символов)
-- **Short description (≤80 символов)**: `Wake devices on your local network with one tap`
-- **Privacy Policy**: см. [PRIVACY_POLICY.md](PRIVACY_POLICY.md) / [PRIVACY_POLICY_RU.md](PRIVACY_POLICY_RU.md)
-- **User Agreement**: см. [USER_AGREEMENT.md](USER_AGREEMENT.md) / [USER_AGREEMENT_RU.md](USER_AGREEMENT_RU.md)
-- **Data Safety**: Укажите, что приложение передаёт MAC-адреса через UDP (локальная сеть) и хранит данные локально с шифрованием
-- **Permissions**: `INTERNET`, `ACCESS_NETWORK_STATE` (добавляются автоматически)
-- **Content Rating**: Для всех (Everyone)
-- **Feature graphic**: `assets/feature_graphic.png` (1024×500)
-- **Screenshots**: загрузите 2–8 скриншотов 9:16 (портрет) в Google Play Console
+### Размещение в Google Play Console
+
+| Поле | Значение |
+|***REMOVED***|***REMOVED***|
+| **App name / Title** | `WakeOnLAN` (≤30 символов) |
+| **Short description** (≤80) | `Wake devices on your local network with one tap` |
+| **Full description** | См. ниже |
+| **Category** | `Tools` |
+| **Tags** | `Wake-on-LAN`, `WOL`, `Network Tools` |
+
+### Full description (English)
+
+> WakeOnLAN is a simple utility to wake up devices on your local network
+> using the Wake-on-LAN protocol.
+>
+> Features:
+> - Send WOL magic packets with one tap
+> - Save your devices with custom names, IP addresses and ports
+> - MAC address auto-formatting and validation
+> - Material 3 design with system dark/light theme
+> - Edit or delete saved devices
+>
+> WakeOnLAN works by sending UDP broadcast packets on your local network.
+> The target device must support Wake-on-LAN and be connected to the same
+> local network.
+
+### Privacy Policy
+
+URL: `https://intelout.github.io/Wol_apk/PRIVACY_POLICY.md`
+(или GitHub Pages, или Raw GitHub link)
+
+См. [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+
+### Data Safety (Google Play Console)
+
+При заполнении раздела **Data Safety** укажите:
+
+| Вопрос | Ответ |
+|***REMOVED***|***REMOVED***|
+| Does your app collect or share any personal data? | **No** |
+| Is all data encrypted in transit? | **Not applicable** — UDP broadcast, local network only |
+| Can users request data deletion? | **Yes** — data is stored locally, user can delete devices or clear app data |
+
+### Permissions
+
+- `INTERNET` — требуется для UDP-сокетов (WOL magic packet)
+- `ACCESS_NETWORK_STATE` — добавляется Flet автоматически, не используется
+
+Permissions добавляются автоматически Flet при сборке APK.
+
+### Content Rating
+
+- **Rating**: Everyone (Для всех)
+- **Category**: Utility / Tools
+
+### Screenshots
+
+- Формат: 9:16 portrait
+- Количество: 2–8 штук
+- Можно сделать через `flet run` на desktop и сделать скриншоты эмуляции Android
+
+### Feature Graphic
+
+`assets/feature_graphic.png` (1024×500)
+
+### App Icon
+
+`assets/icon.png` (1024×1024) — автоматически используется Flet как adaptive icon foreground.
 
 ***REMOVED***
 
-**Зависимости:** `pip install -r requirements.txt` (flet, cryptography)
+## Безопасность
+
+- **Локальное хранение**: MAC-адреса и имена устройств хранятся в plain JSON
+  в private-директории приложения. Это соответствует стандартной практике для
+  WOL-утилит — MAC-адреса не являются секретами (они видны в сети).
+- **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast),
+  не передаются через интернет.
+- **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением
+  перед отправкой.
+- **Обработка ошибок**: Все сетевые ошибки обрабатываются с выводом сообщения
+  пользователю.
