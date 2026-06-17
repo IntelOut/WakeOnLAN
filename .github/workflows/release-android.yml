@@ -70,7 +70,7 @@ jobs:
             --build-version ${GITHUB_REF_NAME%%-*} \
             --build-number ${{ github.run_number }} \
           ***REMOVED*** \
-            --project-name WakeOnLAN
+            --project WakeOnLAN
 
       - name: Smoke test — verify APK exists
         run: |
