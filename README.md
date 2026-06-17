@@ -126,9 +126,11 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 > The target device must support Wake-on-LAN and be connected to the same
 > local network.
 
-### Privacy Policy & User Agreement
+### Legal Documents
 
-См. [PRIVACY_POLICY.md](PRIVACY_POLICY.md) и [USER_AGREEMENT.md](USER_AGREEMENT.md) (bilingual EN/RU).
+- [LICENSE](LICENSE) — Лицензионное соглашение / License Agreement (bilingual EN/RU)
+- [PRIVACY_POLICY.md](PRIVACY_POLICY.md) — Политика конфиденциальности / Privacy Policy (bilingual EN/RU)
+- [USER_AGREEMENT.md](USER_AGREEMENT.md) — Link to License Agreement
 
 ### Data Safety (Google Play Console)
 
