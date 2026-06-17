@@ -1,7 +1,7 @@
 # WakeOnLAN
 
 Мобильное приложение для отправки Wake-on-LAN magic-пакетов через UDP broadcast.
-Сохранение устройств в JSON, Material 3, тёмная тема.
+Сохранение устройств в AES-256-GCM зашифрованном JSON, Material 3, тёмная тема.
 
 [![Test](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml)
 
@@ -11,6 +11,7 @@
 
 - Отправка WOL magic packet по UDP broadcast
 - Сохранение нескольких устройств с именем и per-device IP/порт
+- Шифрование данных устройств AES-256-GCM (ключ от HWID + random salt)
 - Автоформатирование и валидация MAC-адреса
 - Редактирование и удаление сохранённых устройств
 - Material 3, тёмная тема, accent #073B7E
@@ -28,9 +29,10 @@ wol_app/
   __init__.py
   config.py              # Версия
   crash.py               # Crash-log: перехват и просмотр
+  crypto.py              # AES-256-GCM шифрование (ключ от HWID + соль)
   models.py              # Device dataclass
   protocol.py            # MAC-валидация, magic packet, отправка
-  storage.py             # JSON-сохранение устройств
+  storage.py             # Зашифрованное JSON-сохранение устройств
   strings.py             # EN-строки
   ui/
     __init__.py           # Re-export WolApp
@@ -47,8 +49,9 @@ screenshots/
   Screenshot3.png
 tests/
   conftest.py             # Фикстура patched_storage
+  test_crypto.py          # AES-256-GCM шифрование и дешифрование
   test_protocol.py        # MAC, normalize, send
-  test_storage.py         # Device model + JSON I/O
+  test_storage.py         # Device model + encrypted I/O
   test_ui.py              # WolApp controller
   test_integration.py     # Межслойные тесты
   test_e2e.py             # Smoke-тесты виджетов
@@ -59,9 +62,9 @@ tests/
 ## Сборка APK
 
 ```bash
-pip install flet
+pip install -r requirements.txt
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.1.2 \
+  --build-version 0.2.0 \
   --build-number 1 \
   --org com.intelout.wol
 ```
@@ -83,8 +86,8 @@ APK появится в `build/apk/`.
 и создаёт GitHub Release.
 
 ```bash
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 ---
@@ -98,25 +101,13 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 
 ---
 
-## Google Play
-
-### Размещение в Google Play Console
-
-| Поле | Значение |
-|---|---|
-| **App name / Title** | `WakeOnLAN` (≤30 символов) |
-| **Short description** (≤80) | `Wake devices on your local network with one tap` |
-| **Full description** | См. ниже |
-| **Category** | `Tools` |
-| **Tags** | `Wake-on-LAN`, `WOL`, `Network Tools` |
-
----
-
 ## Безопасность
 
-- **Локальное хранение**: MAC-адреса и имена устройств хранятся в plain JSON
-  в private-директории приложения. Это соответствует стандартной практике для
-  WOL-утилит — MAC-адреса не являются секретами (они видны в сети).
+- **Шифрование данных**: MAC-адреса и имена устройств шифруются AES-256-GCM
+  перед записью на диск. Ключ выводится из HWID устройства (MAC, hostname,
+  platform, machine, processor) + случайной 32-байтовой соли через
+  PBKDF2-HMAC-SHA256 (100k итераций). Без физического доступа к устройству
+  прочитать сохранённые данные невозможно.
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast),
   не передаются через интернет.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением

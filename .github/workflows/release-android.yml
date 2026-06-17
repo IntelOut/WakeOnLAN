@@ -70,7 +70,8 @@ jobs:
             --build-version ${GITHUB_REF_NAME%%-*} \
             --build-number ${{ github.run_number }} \
             --org com.intelout.wol \
-            --project WakeOnLAN
+            --project WakeOnLAN \
+            --android-manifest-changes '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true"/></manifest>'
 
       - name: Smoke test — verify APK exists
         run: |

@@ -1,3 +1,5 @@
+import asyncio
+
 import flet as ft
 
 from wol_app.models import Device
@@ -184,7 +186,8 @@ class WolApp:
             formatted = ":".join(cleaned[i:i+2].upper() for i in range(0, 12, 2))
             if formatted != raw:
                 self.mac.value = formatted
-        self.mac.error_text = None if not raw.strip() or validate_mac(raw) else s["invalid_mac"]
+        current = self.mac.value or ""
+        self.mac.error_text = None if not current.strip() or validate_mac(current) else s["invalid_mac"]
         self.page.update()
 
     def _show_snack(self, msg: str, error: bool = False):
@@ -201,8 +204,18 @@ class WolApp:
         self.page.overlay.append(self._snackbar)
         self.page.update()
 
+    async def _flash_button(self, btn: ft.FilledButton):
+        """Flash button background to GREY_400 for 150ms."""
+        assert btn.style is not None
+        btn.style.bgcolor = ft.Colors.GREY_400
+        self.page.update()
+        await asyncio.sleep(0.15)
+        btn.style.bgcolor = "#073B7E"
+        self.page.update()
+
     def _on_save(self, e):
         """Validate inputs and save the device, updating if editing."""
+        self.page.run_task(self._flash_button, self.save_btn)
         mac = self.mac.value.strip() if self.mac.value else ""
         name = self.name.value.strip() if self.name.value else ""
         if not validate_mac(mac):
@@ -223,13 +236,18 @@ class WolApp:
             self._editing = -1
         else:
             devices.append(dev)
-        save_devices(devices)
+        try:
+            save_devices(devices)
+        except Exception as ex:
+            self._show_snack(f"Save failed: {ex}", True)
+            return
         self._clear_form()
         self._refresh()
         self._show_snack(f'Saved "{name}"')
 
     def _on_wake(self, e):
         """Start the WOL send task."""
+        self.page.run_task(self._flash_button, self.wake_btn)
         self.page.run_task(self._do_wake)
 
     async def _do_wake(self):
@@ -260,6 +278,7 @@ class WolApp:
         self.mac.value = dev.mac
         self.ip.value = dev.ip
         self.port.value = str(dev.port)
+        self.page.run_task(self._flash_button, self.wake_btn)
         self.page.run_task(self._do_wake)
 
     def _edit_device(self, idx: int):

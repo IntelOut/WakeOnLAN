@@ -1,4 +1,4 @@
-"""Unit tests for Device model and plain-JSON storage."""
+"""Unit tests for Device model and AES-256-GCM encrypted storage."""
 
 import os
 
@@ -50,7 +50,7 @@ class TestDevice:
 
 
 class TestStorage:
-    """Tests for :func:`wol_app.storage.load_devices` / ``save_devices``."""
+    """Tests for encrypted :func:`wol_app.storage.load_devices` / ``save_devices``."""
 
     def test_save_load(self, patched_storage):
         devs = [Device(name="PC", mac="AA:BB:CC:DD:EE:FF")]
@@ -76,6 +76,6 @@ class TestStorage:
 
     def test_corrupted(self, patched_storage):
         path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("not json")
+        with open(path, "wb") as f:
+            f.write(b"\x00" * 100)
         assert load_devices() == []
