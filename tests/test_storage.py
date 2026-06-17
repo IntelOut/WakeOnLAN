@@ -76,6 +76,6 @@ class TestStorage:
 
     def test_corrupted(self, patched_storage):
         path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("not json")
         assert load_devices() == []
