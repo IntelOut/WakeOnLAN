@@ -55,7 +55,9 @@ class TestKeyDerivation:
 
     def test_key_changes_when_salt_removed(self, data_dir):
         key1 = crypto.derive_key(data_dir)
+        crypto.clear_key_cache()
         os.remove(os.path.join(data_dir, ".salt"))
+        os.remove(os.path.join(data_dir, ".salt.backup"))
         key2 = crypto.derive_key(data_dir)
         assert key1 != key2
 

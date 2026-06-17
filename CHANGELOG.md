@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] — 2026-06-17
+
+### Added
+- `wol_app/paths.py` — centralized data directory resolution (moved from `crash.py` and `storage.py`)
+- `wol_app/security.py` — decryption rate-limiting (5 failures → 60s lockout)
+- Salt backup file (`.salt.backup`) — restored automatically if primary salt is deleted
+- In-memory key derivation cache — avoids repeated PBKDF2 for the same salt
+- `_close_dlg` method in `WolApp` (replaces duplicated `_close_delete_dlg`)
+- Debounced MAC validation — error state updates 100ms after the last keystroke
+- Delete confirmation dialog before removing a saved device
+- Locale-ready string system (`get_strings(locale)`) with `delete_title`, `delete_body`, `confirm`, `cancel` keys
+- Empty MAC guard in `send_wol` — returns `(False, ...)` immediately
+- Port range validation in `_parse_port` (1–65535) with leading-zero support
+- `save_devices` lockout guard — raises `PermissionError` when decryption is locked, preventing data loss
+
+### Changed
+- `_edit_device` and `_delete_device` now identify devices by MAC string instead of list index
+- `build_device_card` passes `dev.mac` and `(dev.mac, dev.name)` to edit/delete callbacks instead of integer index
+- `VERSION` in `config.py` is now read from `pyproject.toml` at runtime
+
+### Fixed
+- `_parse_port` no longer rejects valid ports with leading zeros (e.g. `"09"`)
+- `test_e2e.py` — `on_delete` lambda now accepts two arguments `(mac, name)`
+
 ## [0.2.0] — 2026-06-17
 
 ### Added

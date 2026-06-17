@@ -36,6 +36,14 @@ class TestParsePort:
     def test_negative(self):
         assert _parse_port("-1") is None
 
+    def test_leading_zero(self):
+        assert _parse_port("09") == 9
+
+    def test_out_of_range(self):
+        assert _parse_port("0") is None
+        assert _parse_port("65536") is None
+        assert _parse_port("99999") is None
+
 
 class TestWolApp:
     """Tests for :class:`wol_app.ui.WolApp`."""
@@ -87,7 +95,7 @@ class TestWolApp:
         save_devices([Device(name="Old", mac="AA:BB:CC:DD:EE:FF")])
         page = _mock_page()
         app = WolApp(page)
-        app._edit_device(0)
+        app._edit_device("AA:BB:CC:DD:EE:FF")
         assert app.mac.value == "AA:BB:CC:DD:EE:FF"
         assert app.name.value == "Old"
         assert app._editing == 0
@@ -96,7 +104,7 @@ class TestWolApp:
         save_devices([Device(name="A", mac="AA:AA:AA:AA:AA:AA")])
         page = _mock_page()
         app = WolApp(page)
-        app._delete_device(0)
+        app._delete_device("AA:AA:AA:AA:AA:AA")
         assert load_devices() == []
 
     def test_clear_form(self, patched_storage):
@@ -152,6 +160,19 @@ class TestWolApp:
             app._wake_device(Device(name="PC", mac="AA:BB:CC:DD:EE:FF"))
             await app._do_wake()
         assert app.mac.value == "AA:BB:CC:DD:EE:FF"
+
+    def test_save_rejects_lockout(self, patched_storage):
+        from wol_app.security import record_failure
+        data_dir = __import__("os").environ["WOL_DATA_DIR"]
+        for _ in range(5):
+            record_failure(data_dir)
+        page = _mock_page()
+        app = WolApp(page)
+        app.mac.value = "AA:BB:CC:DD:EE:FF"
+        app.name.value = "PC"
+        app._on_save(None)
+        page.run_task.assert_called()
+        assert load_devices() == []
 
     def test_show_snack(self, patched_storage):
         page = _mock_page()

@@ -1,6 +1,13 @@
-"""UI string constants (English only)."""
+"""UI string constants with locale support.
 
-STRINGS = {
+Usage::
+
+    s = get_strings()          # English (default)
+    s = get_strings("ru")      # Russian
+    s["save"]                  # "Save" or "Сохранить"
+"""
+
+_EN: dict[str, str] = {
     "mac": "MAC address",
     "mac_hint": "XX:XX:XX:XX:XX:XX",
     "ip": "IP",
@@ -14,9 +21,17 @@ STRINGS = {
     "delete": "Delete",
     "no_devices": "No saved devices",
     "invalid_mac": "Invalid MAC",
+    "delete_title": "Delete device?",
+    "delete_body": 'Are you sure you want to delete "{name}"?',
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+}
+
+_TABLES: dict[str, dict[str, str]] = {
+    "en": _EN,
 }
 
 
-def get_strings() -> dict[str, str]:
-    """Return the English string table."""
-    return STRINGS
+def get_strings(locale: str = "en") -> dict[str, str]:
+    """Return the string table for *locale* (falls back to English)."""
+    return _TABLES.get(locale, _EN)

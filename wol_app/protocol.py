@@ -21,9 +21,10 @@ def normalize_mac(mac: str) -> str:
 async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
     """Send a WOL magic packet and return (success, message).
 
-    The packet consists of 6 bytes of ``0xFF`` followed by the MAC
-    address repeated 16 times, sent as a UDP broadcast.
+    Returns ``(False, ...)`` immediately if *mac_address* is empty.
     """
+    if not mac_address.strip():
+        return (False, "MAC address is empty")
     mac_bytes = bytes.fromhex(mac_address.replace(":", "").replace("-", ""))
     packet = b"\xff" * 6 + mac_bytes * 16
     loop = asyncio.get_running_loop()

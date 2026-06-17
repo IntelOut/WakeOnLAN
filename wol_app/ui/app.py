@@ -12,13 +12,16 @@ s = get_strings()
 
 
 def _parse_port(raw: str) -> int | None:
-    """Parse a port string; return 9 if empty, None if invalid."""
+    """Parse a port string; return 9 if empty, None if invalid or out of range."""
     raw = raw.strip()
     if not raw:
         return 9
     if not raw.isdigit():
         return None
-    return int(raw)
+    port = int(raw)
+    if not 1 <= port <= 65535:
+        return None
+    return port
 
 
 class WolApp:
@@ -31,6 +34,7 @@ class WolApp:
         self._editing = -1
         self._snackbar: ft.SnackBar | None = None
         self._crash_log = crash_log
+        self._mac_debounce_task: asyncio.Task | None = None
         self._build_ui()
         if crash_log:
             self._show_crash_badge(crash_log)
@@ -73,6 +77,22 @@ class WolApp:
         dlg.open = False
         self.page.pop_dialog()
         self.page.update()
+
+    def _delete_device(self, mac: str):
+        """Remove a device by its MAC address and refresh the list."""
+        devices = load_devices()
+        idx = next((i for i, d in enumerate(devices) if d.mac == mac), -1)
+        if idx >= 0:
+            d = devices.pop(idx)
+            save_devices(devices)
+            self._refresh()
+            self._show_snack(f'Deleted "{d.name}"')
+
+    def _on_delete_confirmed(self, dlg, mac: str):
+        """Close the confirmation dialog and proceed with device deletion."""
+        dlg.open = False
+        self.page.pop_dialog()
+        self._delete_device(mac)
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
@@ -178,6 +198,13 @@ class WolApp:
 
         self._refresh()
 
+    async def _debounced_mac_format(self):
+        """Debounced MAC validation: wait 100ms then update error state."""
+        await asyncio.sleep(0.1)
+        current = self.mac.value or ""
+        self.mac.error_text = None if not current.strip() or validate_mac(current) else s["invalid_mac"]
+        self.page.update()
+
     def _on_mac_change(self, e):
         """Auto-format MAC input to XX:XX:XX:XX:XX:XX on 12 hex chars."""
         raw = self.mac.value or ""
@@ -186,9 +213,12 @@ class WolApp:
             formatted = ":".join(cleaned[i:i+2].upper() for i in range(0, 12, 2))
             if formatted != raw:
                 self.mac.value = formatted
-        current = self.mac.value or ""
-        self.mac.error_text = None if not current.strip() or validate_mac(current) else s["invalid_mac"]
-        self.page.update()
+                self.mac.error_text = None if validate_mac(formatted) else s["invalid_mac"]
+                self.page.update()
+                return
+        if self._mac_debounce_task:
+            self._mac_debounce_task.cancel()
+        self._mac_debounce_task = asyncio.create_task(self._debounced_mac_format())
 
     def _show_snack(self, msg: str, error: bool = False):
         """Show a floating snackbar, replacing any existing one."""
@@ -281,10 +311,11 @@ class WolApp:
         self.page.run_task(self._flash_button, self.wake_btn)
         self.page.run_task(self._do_wake)
 
-    def _edit_device(self, idx: int):
+    def _edit_device(self, mac: str):
         """Load device data into the form for editing."""
         devices = load_devices()
-        if 0 <= idx < len(devices):
+        idx = next((i for i, d in enumerate(devices) if d.mac == mac), -1)
+        if idx >= 0:
             d = devices[idx]
             self.mac.value = d.mac
             self.name.value = d.name
@@ -293,14 +324,21 @@ class WolApp:
             self._editing = idx
             self.page.update()
 
-    def _delete_device(self, idx: int):
-        """Remove a device from storage and refresh the list."""
-        devices = load_devices()
-        if 0 <= idx < len(devices):
-            d = devices.pop(idx)
-            save_devices(devices)
-            self._refresh()
-            self._show_snack(f'Deleted "{d.name}"')
+    def _confirm_delete_device(self, mac: str, name: str):
+        """Show confirmation dialog before deleting a device."""
+        dlg: ft.AlertDialog = ft.AlertDialog(
+            title=ft.Text(s["delete_title"], weight=ft.FontWeight.W_700),
+            content=ft.Text(s["delete_body"].format(name=name)),
+            actions=[
+                ft.TextButton(s["cancel"], on_click=lambda _: self._close_dlg(dlg)),
+                ft.TextButton(
+                    s["confirm"],
+                    on_click=lambda _: self._on_delete_confirmed(dlg, mac),
+                ),
+            ],
+        )
+        self.page.show_dialog(dlg)
+        self.page.update()
 
     def _refresh(self):
         """Rebuild the device list or show the empty state."""
@@ -308,7 +346,8 @@ class WolApp:
         devices = load_devices()
         for i, d in enumerate(devices):
             self.list_view.controls.append(
-                build_device_card(d, i, self._wake_device, self._edit_device, self._delete_device))
+                build_device_card(d, i, self._wake_device, self._edit_device,
+                                  self._confirm_delete_device))
         if devices:
             self._device_list.content = self.list_view
         else:

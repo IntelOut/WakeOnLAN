@@ -96,3 +96,15 @@ class TestSendWol:
             mock_cls.return_value.__enter__.return_value = mock_sock
             ok, _ = await send_wol("AA-BB-CC-DD-EE-FF", "255.255.255.255", 9)
             assert ok is True
+
+    @pytest.mark.asyncio
+    async def test_empty_mac(self):
+        ok, msg = await send_wol("", "255.255.255.255", 9)
+        assert ok is False
+        assert "empty" in msg.lower()
+
+    @pytest.mark.asyncio
+    async def test_whitespace_mac(self):
+        ok, msg = await send_wol("  ", "255.255.255.255", 9)
+        assert ok is False
+        assert "empty" in msg.lower()

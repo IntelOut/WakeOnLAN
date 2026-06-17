@@ -14,7 +14,7 @@ class TestWidgets:
         dev.mac = "AA:BB:CC:DD:EE:FF"
         dev.ip = "10.0.0.1"
         dev.port = 9
-        card = build_device_card(dev, 0, lambda d: None, lambda i: None, lambda i: None)
+        card = build_device_card(dev, 0, lambda d: None, lambda i: None, lambda m, n: None)
         assert card is not None
 
     def test_device_card_has_buttons(self):
@@ -23,7 +23,7 @@ class TestWidgets:
         dev.mac = "AA:BB:CC:DD:EE:FF"
         dev.ip = "10.0.0.1"
         dev.port = 9
-        card = build_device_card(dev, 0, lambda d: None, lambda i: None, lambda i: None)
+        card = build_device_card(dev, 0, lambda d: None, lambda i: None, lambda m, n: None)
         content = card.content.content
         btn_row = content.controls[2]
         assert len(btn_row.controls) == 3
