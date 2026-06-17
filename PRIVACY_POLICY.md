@@ -18,6 +18,8 @@ Data remains solely on your device and is deleted upon app uninstallation. You c
 
 **Contact**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
 
+See also: [License Agreement](LICENSE) | [User Agreement](USER_AGREEMENT.md)
+
 ---
 
 ## Русский
@@ -35,3 +37,5 @@ Data remains solely on your device and is deleted upon app uninstallation. You c
 Продолжая использовать Приложение, Пользователь подтверждает согласие с настоящей Политикой (п. 1 ч. 1 ст. 6 152-ФЗ).
 
 **Контакты**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
+
+См. также: [Лицензионное соглашение](LICENSE) | [Пользовательское соглашение](USER_AGREEMENT.md)

@@ -14,8 +14,9 @@ All notable changes to this project will be documented in this file.
 - Dark theme as default (previously SYSTEM)
 - Save button restyled to match Wake button (`FilledButton`, accent `#073B7E`)
 - Empty state container centered with `alignment.center`
-- Documentation: merged bilingual Privacy Policy and User Agreement into single files
-- `README.md` updated: version, theme, accent, crash handler, screenshots
+- `LICENSE`: full bilingual License Agreement (EN/RU) compliant with Russian law (ГК РФ ст. 1286, 437)
+- Documentation: merged bilingual Privacy Policy and User Agreement into single files; USER_AGREEMENT.md points to LICENSE
+- `README.md` updated: version, theme, accent, crash handler, screenshots, legal docs section
 - `CHANGELOG.md` rewritten for current simplified app
 
 ### Removed
