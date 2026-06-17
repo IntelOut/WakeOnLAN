@@ -1,6 +1,6 @@
 [project]
 name = "wol_app"
-version = "0.2.0"
+version = "0.3.1"
 description = "Wake-on-LAN Android app"
 requires-python = ">=3.12"
 
@@ -15,6 +15,9 @@ ignore = ["E501", "D100", "D104", "D107", "D203", "D212", "D213", "D402", "D415"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D100", "D102", "D103"]
+
+[tool.pylint.'wol_app/storage.py']
+disable = ["R0911"]
 
 [tool.pylint.main]
 disable = [
@@ -31,3 +34,6 @@ good-names = ["i", "j", "k", "e", "_", "ex", "fp", "fn"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.mypy]
+exclude = ["build/", ".pytest_cache/"]

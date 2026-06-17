@@ -1,11 +1,14 @@
 """Crash log utilities for in-app error viewing."""
 
+import logging
 import os
 import sys
 import traceback
 from datetime import datetime
 
 from wol_app.paths import data_dir as _data_dir
+
+logger = logging.getLogger(__name__)
 
 CRASH_LOG = "crash.log"
 
@@ -24,21 +27,25 @@ def setup_handler():
                 with open(_path(), "a", encoding="utf-8") as f:
                     f.write(f"\n=== {datetime.now()} ===\n")
                     traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
-            except Exception:
-                pass
+            except (OSError, PermissionError) as exc:
+                logger.error("Failed to write crash log: %s", exc)
 
         sys.excepthook = handler
-    except Exception:
-        pass
+    except (OSError, PermissionError) as exc:
+        logger.error("Failed to set up crash handler: %s", exc)
 
 
 def read() -> str | None:
     """Return the crash log content if it exists, else None."""
     if not os.path.exists(_path()):
         return None
-    with open(_path(), encoding="utf-8") as f:
-        content = f.read().strip()
-    return content if content else None
+    try:
+        with open(_path(), encoding="utf-8") as f:
+            content = f.read().strip()
+        return content if content else None
+    except (OSError, PermissionError) as exc:
+        logger.error("Failed to read crash log: %s", exc)
+        return None
 
 
 def clear():
@@ -46,5 +53,5 @@ def clear():
     try:
         if os.path.exists(_path()):
             os.remove(_path())
-    except Exception:
-        pass
+    except (OSError, PermissionError) as exc:
+        logger.error("Failed to clear crash log: %s", exc)

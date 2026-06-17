@@ -37,5 +37,9 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
     try:
         await asyncio.wait_for(loop.run_in_executor(None, _send), timeout=10)
         return (True, f"Sent to {mac_address}")
+    except TimeoutError as e:
+        return (False, f"Timeout: {e}")
+    except (OSError, PermissionError) as e:
+        return (False, f"Network error: {e}")
     except Exception as e:
         return (False, f"Error: {e}")

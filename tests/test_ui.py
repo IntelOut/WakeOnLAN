@@ -100,11 +100,12 @@ class TestWolApp:
         assert app.name.value == "Old"
         assert app._editing == 0
 
-    def test_delete_device(self, patched_storage):
+    @pytest.mark.asyncio
+    async def test_delete_device(self, patched_storage):
         save_devices([Device(name="A", mac="AA:AA:AA:AA:AA:AA")])
         page = _mock_page()
         app = WolApp(page)
-        app._delete_device("AA:AA:AA:AA:AA:AA")
+        await app._delete_device("AA:AA:AA:AA:AA:AA")
         assert load_devices() == []
 
     def test_clear_form(self, patched_storage):

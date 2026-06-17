@@ -112,14 +112,24 @@ class TestEncryptDecrypt:
         with pytest.raises(Exception):
             crypto.decrypt(bytes(ct), data_dir)
 
+    def test_too_short_ciphertext_raises(self, data_dir):
+        with pytest.raises(ValueError, match="Ciphertext too short"):
+            crypto.decrypt(b"", data_dir)
 
-class TestSeed:
-    """Tests for :func:`wol_app.crypto._collect_seed`."""
+    def test_short_nonce_ciphertext_raises(self, data_dir):
+        with pytest.raises(ValueError, match="Ciphertext too short"):
+            crypto.decrypt(b"too_short", data_dir)
 
-    def test_returns_bytes(self):
-        seed = crypto._collect_seed()
-        assert isinstance(seed, bytes)
-        assert len(seed) > 0
 
-    def test_deterministic_on_same_machine(self):
-        assert crypto._collect_seed() == crypto._collect_seed()
+class TestHwidModule:
+    """Import sanity for :mod:`wol_app.hwid`."""
+
+    def test_importable(self):
+        from wol_app import hwid
+        assert callable(hwid.get_stable_hwid)
+
+    def test_returns_string(self):
+        from wol_app.hwid import get_stable_hwid
+        hwid_value = get_stable_hwid()
+        assert isinstance(hwid_value, str)
+        assert len(hwid_value) > 0
