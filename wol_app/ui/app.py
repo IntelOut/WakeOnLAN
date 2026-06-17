@@ -10,6 +10,7 @@ s = get_strings()
 
 
 def _parse_port(raw: str) -> int | None:
+    """Parse a port string; return 9 if empty, None if invalid."""
     raw = raw.strip()
     if not raw:
         return 9
@@ -22,6 +23,7 @@ class WolApp:
     """Root controller that owns all UI controls and event handlers."""
 
     def __init__(self, page: ft.Page, crash_log: str | None = None):
+        """Bind the page, build the UI, and optionally show a crash banner."""
         self.page = page
         self._sending = False
         self._editing = -1
@@ -32,9 +34,11 @@ class WolApp:
             self._show_crash_badge(crash_log)
 
     def _show_crash_badge(self, log: str):
+        """Show a snackbar hint that a crash log is available."""
         self._show_snack("Crash log available — long-press icon to view", True)
 
     def _show_crash_dialog(self, log: str):
+        """Display a dialog with the full crash log content."""
         dlg: ft.AlertDialog = ft.AlertDialog(
             title=ft.Text("Crash Log", weight=ft.FontWeight.W_700),
             content=ft.Container(
@@ -52,6 +56,7 @@ class WolApp:
         self.page.update()
 
     def _clear_crash_and_close(self, dlg):
+        """Clear the crash log file and close the dialog."""
         dlg.open = False
         self.page.pop_dialog()
         self._crash_log = None
@@ -62,11 +67,13 @@ class WolApp:
             pass
 
     def _close_dlg(self, dlg):
+        """Close the currently open dialog."""
         dlg.open = False
         self.page.pop_dialog()
         self.page.update()
 
     def _build_ui(self):
+        """Construct all UI controls and add them to the page."""
         self.mac = ft.TextField(
             label=s["mac"], hint_text=s["mac_hint"],
             prefix_icon=ft.Icons.WIFI, border_radius=12, expand=True,
@@ -170,6 +177,7 @@ class WolApp:
         self._refresh()
 
     def _on_mac_change(self, e):
+        """Auto-format MAC input to XX:XX:XX:XX:XX:XX on 12 hex chars."""
         raw = self.mac.value or ""
         cleaned = raw.replace("-", "").replace(":", "")
         if len(cleaned) == 12 and cleaned.isalnum():
@@ -180,6 +188,7 @@ class WolApp:
         self.page.update()
 
     def _show_snack(self, msg: str, error: bool = False):
+        """Show a floating snackbar, replacing any existing one."""
         if self._snackbar and self._snackbar in self.page.overlay:
             self._snackbar.open = False
             self.page.overlay.remove(self._snackbar)
@@ -193,6 +202,7 @@ class WolApp:
         self.page.update()
 
     def _on_save(self, e):
+        """Validate inputs and save the device, updating if editing."""
         mac = self.mac.value.strip() if self.mac.value else ""
         name = self.name.value.strip() if self.name.value else ""
         if not validate_mac(mac):
@@ -219,9 +229,11 @@ class WolApp:
         self._show_snack(f'Saved "{name}"')
 
     def _on_wake(self, e):
+        """Start the WOL send task."""
         self.page.run_task(self._do_wake)
 
     async def _do_wake(self):
+        """Send a WOL magic packet and show the result."""
         mac = self.mac.value.strip() if self.mac.value else ""
         if not validate_mac(mac):
             self._show_snack("Invalid MAC", True)
@@ -244,12 +256,14 @@ class WolApp:
         self._show_snack(msg, not ok)
 
     def _wake_device(self, dev: Device):
+        """Pre-fill form from a saved device and wake it immediately."""
         self.mac.value = dev.mac
         self.ip.value = dev.ip
         self.port.value = str(dev.port)
         self.page.run_task(self._do_wake)
 
     def _edit_device(self, idx: int):
+        """Load device data into the form for editing."""
         devices = load_devices()
         if 0 <= idx < len(devices):
             d = devices[idx]
@@ -261,6 +275,7 @@ class WolApp:
             self.page.update()
 
     def _delete_device(self, idx: int):
+        """Remove a device from storage and refresh the list."""
         devices = load_devices()
         if 0 <= idx < len(devices):
             d = devices.pop(idx)
@@ -269,6 +284,7 @@ class WolApp:
             self._show_snack(f'Deleted "{d.name}"')
 
     def _refresh(self):
+        """Rebuild the device list or show the empty state."""
         self.list_view.controls.clear()
         devices = load_devices()
         for i, d in enumerate(devices):
@@ -281,6 +297,7 @@ class WolApp:
         self.page.update()
 
     def _clear_form(self):
+        """Reset all form fields and exit editing mode."""
         self.mac.value = ""
         self.mac.error_text = None
         self.ip.value = "255.255.255.255"
