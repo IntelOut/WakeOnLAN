@@ -2,7 +2,7 @@
 
 Key derivation chain::
 
-    HWID seed = MAC|hostname|platform|machine|processor
+    HWID seed = get_stable_hwid() (platform-dependent, cached on disk)
     salt      = random 32 bytes, persisted in ``.salt``
     AES-256 key = PBKDF2-HMAC-SHA256(HWID seed, salt, 100k iterations)
 
@@ -21,29 +21,15 @@ import socket
 import sys
 import uuid
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from wol_app.hwid import get_stable_hwid
 
 _SALT_FILE = ".salt"
 _SALT_BACKUP_FILE = ".salt.backup"
 
 _key_cache: dict[tuple[str, bytes], tuple[bytes, bytes]] = {}
-
-
-def _collect_seed() -> bytes:
-    """Gather stable device identifiers to form the HWID seed.
-
-    ``platform.processor()`` is included for backward compatibility with
-    existing encrypted data.  Empty strings are still joined (as ``b""``)
-    to preserve the exact byte sequence produced by earlier versions.
-    """
-    parts = [
-        str(uuid.getnode()).encode(),
-        socket.gethostname().encode(),
-        sys.platform.encode(),
-        platform.machine().encode(),
-        platform.processor().encode(),
-    ]
-    return b"|".join(parts)
 
 
 def _salt_path(data_dir: str) -> str:
@@ -98,8 +84,8 @@ def derive_key(data_dir: str) -> bytes:
     cache_key = (data_dir, salt_digest)
     if cache_key in _key_cache:
         return _key_cache[cache_key][1]
-    seed = _collect_seed()
-    key = hashlib.pbkdf2_hmac("sha256", seed, salt, 100000, dklen=32)
+    seed = get_stable_hwid()
+    key = hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, 100000, dklen=32)
     _key_cache[cache_key] = (salt_digest, key)
     return key
 
@@ -120,8 +106,54 @@ def encrypt(plaintext: bytes, data_dir: str) -> bytes:
     return nonce + aesgcm.encrypt(nonce, plaintext, None)
 
 
+def _legacy_collect_seed() -> bytes:
+    """Gather device identifiers using the old v0.2.x method.
+
+    Used only for migrating data encrypted with ``uuid.getnode()``-based keys.
+    ``platform.processor()`` is included for backward compatibility with
+    existing encrypted data.  Empty strings are still joined (as ``b""``)
+    to preserve the exact byte sequence produced by earlier versions.
+    """
+    parts = [
+        str(uuid.getnode()).encode(),
+        socket.gethostname().encode(),
+        sys.platform.encode(),
+        platform.machine().encode(),
+        platform.processor().encode(),
+    ]
+    return b"|".join(parts)
+
+
+def _derive_legacy_key(data_dir: str) -> bytes:
+    """Derive an AES-256 key using the legacy v0.2.x seed method."""
+    salt = _load_or_generate_salt(data_dir)
+    seed = _legacy_collect_seed()
+    return hashlib.pbkdf2_hmac("sha256", seed, salt, 100000, dklen=32)
+
+
+def decrypt_legacy(ciphertext: bytes, data_dir: str) -> bytes | None:
+    """Try to decrypt with the legacy v0.2.x key.
+
+    Returns plaintext on success, ``None`` if authentication fails.
+    """
+    if len(ciphertext) < 13:
+        return None
+    key = _derive_legacy_key(data_dir)
+    aesgcm = AESGCM(key)
+    nonce = ciphertext[:12]
+    try:
+        return aesgcm.decrypt(nonce, ciphertext[12:], None)
+    except InvalidTag:
+        return None
+
+
 def decrypt(ciphertext: bytes, data_dir: str) -> bytes:
-    """Decrypt *ciphertext* (produced by ``encrypt``) using the device-derived key."""
+    """Decrypt *ciphertext* (produced by ``encrypt``) using the device-derived key.
+
+    Raises ``ValueError`` if *ciphertext* is too short to contain a valid nonce.
+    """
+    if len(ciphertext) < 13:
+        raise ValueError(f"Ciphertext too short ({len(ciphertext)} bytes); need >= 13")
     key = derive_key(data_dir)
     aesgcm = AESGCM(key)
     nonce = ciphertext[:12]

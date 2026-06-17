@@ -1,27 +1,37 @@
-"""Rate-limiting for decryption attempts.
+"""Rate-limiting for decryption attempts with pluggable persistent storage.
 
 To prevent excessive PBKDF2 iterations when HWID has changed,
 consecutive decryption failures are tracked with an in-memory
 cache to avoid file I/O on every ``load_devices()`` call.
 After a threshold the module temporarily locks out further
 attempts.
+
+By default the counter is persisted to a file in the data directory.
+The UI layer may override the storage backend with Flet's
+``client_storage`` via :func:`set_storage_backend`.
 """
 
+import logging
 import os
 import time
+
+logger = logging.getLogger(__name__)
 
 _MAX_CONSECUTIVE_FAILURES = 5
 _LOCKOUT_SECONDS = 60
 _COUNTER_FILE = ".decrypt_counter"
 
 _cache: dict[str, tuple[int, float, bool]] = {}
+_storage_backend: dict[str, object] | None = None
 
 
 def _counter_path(data_dir: str) -> str:
+    """Return the filesystem path for the counter file."""
     return os.path.join(data_dir, _COUNTER_FILE)
 
 
-def _read_counter(data_dir: str) -> tuple[int, float]:
+def _read_from_file(data_dir: str) -> tuple[int, float]:
+    """Read the counter from the filesystem; returns (0, 0.0) on error."""
     path = _counter_path(data_dir)
     if not os.path.exists(path):
         return 0, 0.0
@@ -29,17 +39,60 @@ def _read_counter(data_dir: str) -> tuple[int, float]:
         with open(path, encoding="utf-8") as f:
             parts = f.read().strip().split(",")
             return int(parts[0]), float(parts[1])
-    except (OSError, ValueError, IndexError):
+    except (OSError, ValueError, IndexError) as exc:
+        logger.warning("Failed to read counter file: %s", exc)
         return 0, 0.0
 
 
+def _write_to_file(data_dir: str, count: int, ts: float) -> None:
+    """Persist the counter to the filesystem."""
+    try:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(_counter_path(data_dir), "w", encoding="utf-8") as f:
+            f.write(f"{count},{ts}")
+    except OSError as exc:
+        logger.error("Failed to write counter file: %s", exc)
+
+
+def _read_counter(data_dir: str) -> tuple[int, float]:
+    """Read the counter from storage backend or file."""
+    if _storage_backend is not None:
+        try:
+            raw = _storage_backend.get("wol_decrypt_counter")
+            if isinstance(raw, str):
+                parts = raw.split(",")
+                return int(parts[0]), float(parts[1])
+        except (ValueError, IndexError, KeyError) as exc:
+            logger.warning("Failed to read from storage backend: %s", exc)
+    return _read_from_file(data_dir)
+
+
 def _write_counter(data_dir: str, count: int, ts: float) -> None:
-    os.makedirs(data_dir, exist_ok=True)
-    with open(_counter_path(data_dir), "w", encoding="utf-8") as f:
-        f.write(f"{count},{ts}")
+    """Write the counter to both storage backend and file."""
+    value = f"{count},{ts}"
+    if _storage_backend is not None:
+        try:
+            _storage_backend["wol_decrypt_counter"] = value
+        except (KeyError, TypeError) as exc:
+            logger.warning("Failed to write to storage backend: %s", exc)
+    _write_to_file(data_dir, count, ts)
+
+
+def set_storage_backend(backend: dict[str, object] | None) -> None:
+    """Override the persistent storage backend.
+
+    The UI layer can pass ``page.client_storage`` (a dict-like object
+    whose values are rooted at the app namespace) so that the counter
+    survives app reinstall / cache-clearing.
+
+    Pass ``None`` to restore file-based persistence.
+    """
+    global _storage_backend
+    _storage_backend = backend
 
 
 def _ensure_cached(data_dir: str) -> None:
+    """Load the counter into the in-memory cache if missing."""
     if data_dir not in _cache:
         count, ts = _read_counter(data_dir)
         allowed = count < _MAX_CONSECUTIVE_FAILURES or (time.time() - ts) > _LOCKOUT_SECONDS

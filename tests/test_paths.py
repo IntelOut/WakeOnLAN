@@ -1,0 +1,64 @@
+"""Unit tests for :mod:`wol_app.paths` — data directory resolution."""
+
+import os
+import tempfile
+
+from wol_app.paths import clear_cache, data_dir
+
+
+class TestDataDir:
+    """Tests for :func:`wol_app.paths.data_dir`."""
+
+    def setup_method(self):
+        clear_cache()
+
+    def teardown_method(self):
+        clear_cache()
+
+    def test_respects_env_var(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("WOL_DATA_DIR")
+            os.environ["WOL_DATA_DIR"] = tmp
+            try:
+                result = data_dir()
+                assert result == tmp
+                assert os.path.exists(tmp)
+            finally:
+                if old:
+                    os.environ["WOL_DATA_DIR"] = old
+                else:
+                    os.environ.pop("WOL_DATA_DIR", None)
+
+    def test_returns_string(self):
+        result = data_dir()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    def test_creates_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            new_dir = os.path.join(tmp, "custom_wol_data")
+            old = os.environ.get("WOL_DATA_DIR")
+            os.environ["WOL_DATA_DIR"] = new_dir
+            try:
+                result = data_dir()
+                assert os.path.isdir(result)
+            finally:
+                if old:
+                    os.environ["WOL_DATA_DIR"] = old
+                else:
+                    os.environ.pop("WOL_DATA_DIR", None)
+
+    def test_caching(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("WOL_DATA_DIR")
+            os.environ["WOL_DATA_DIR"] = tmp
+            try:
+                result1 = data_dir()
+                os.environ["WOL_DATA_DIR"] = result1 + "_other"
+                result2 = data_dir()
+                assert result1 == result2
+            finally:
+                if old:
+                    os.environ["WOL_DATA_DIR"] = old
+                else:
+                    os.environ.pop("WOL_DATA_DIR", None)

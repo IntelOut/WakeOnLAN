@@ -1,9 +1,12 @@
 """Unit tests for Device model and AES-256-GCM encrypted storage."""
 
+import json
 import os
 
 import pytest
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from wol_app import crypto
 from wol_app.models import Device
 from wol_app.security import record_failure
 from wol_app.storage import load_devices, save_devices
@@ -101,3 +104,27 @@ class TestStorage:
         assert os.path.exists(path)
         with open(path, "rb") as f:
             assert len(f.read()) > 0
+
+    def test_legacy_key_migration(self, patched_storage):
+        """Data encrypted with the old v0.2.x key is transparently migrated."""
+        data_dir = os.environ["WOL_DATA_DIR"]
+        legacy_key = crypto._derive_legacy_key(data_dir)
+        aesgcm = AESGCM(legacy_key)
+        plaintext = json.dumps([{"name": "OldPC", "mac": "AA:BB:CC:DD:EE:FF",
+                                 "ip": "255.255.255.255", "port": 9}]).encode("utf-8")
+        nonce = os.urandom(12)
+        ciphertext = nonce + aesgcm.encrypt(nonce, plaintext, None)
+        path = os.path.join(data_dir, "devices.json")
+        with open(path, "wb") as f:
+            f.write(ciphertext)
+        crypto.clear_key_cache()
+
+        devices = load_devices()
+        assert len(devices) == 1
+        assert devices[0].name == "OldPC"
+        assert devices[0].mac == "AA:BB:CC:DD:EE:FF"
+
+        crypto.clear_key_cache()
+        reloaded = load_devices()
+        assert len(reloaded) == 1
+        assert reloaded[0].name == "OldPC"

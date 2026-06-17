@@ -1,0 +1,80 @@
+name: Build iOS (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Build version (semver, e.g. 0.3.1)"
+        required: true
+        default: "0.3.1"
+        type: string
+      build_number:
+        description: "Build number (integer)"
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  PUB_CACHE: /Users/runner/.pub-cache
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Cache Flutter SDK + Dart Pub
+        uses: actions/cache@v7
+        with:
+          path: |
+            ${{ env.PUB_CACHE }}
+            ~/flutter
+          key: ${{ runner.os }}-flutter-ios-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-flutter-ios-
+
+      - name: Build IPA
+        run: |
+          flet build ipa --yes \
+            --build-version ${{ inputs.version }} \
+            --build-number ${{ inputs.build_number }} \
+            --org com.intelout.wol \
+            --project WakeOnLAN
+
+      - name: Smoke test — verify IPA exists
+        run: |
+          if ls build/ipa/*.ipa 1>/dev/null 2>&1; then
+            echo "IPA found:"
+            ls -lh build/ipa/*.ipa
+          else
+            echo "ERROR: No IPA found in build/ipa/"
+            exit 1
+          fi
+
+      - name: Clean build cache
+        run: rm -rf ~/.flet ~/.pub-cache/hosted
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: WakeOnLAN-${{ inputs.version }}-build${{ inputs.build_number }}-iOS
+          path: build/ipa/*.ipa
+          retention-days: 90

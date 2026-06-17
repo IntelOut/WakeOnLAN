@@ -1,15 +1,28 @@
 """Entry point for the Wake-on-LAN Flet application."""
 
+import logging
+
 import flet as ft
 
+from wol_app import security
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
 from wol_app.ui import WolApp
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger(__name__)
 
 
 def main(page: ft.Page):
     """Configure the page and launch the WolApp UI."""
     setup_crash_handler()
+
+    if hasattr(page, "client_storage"):
+        security.set_storage_backend(page.client_storage)
 
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.DARK

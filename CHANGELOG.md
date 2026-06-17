@@ -2,6 +2,59 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] — 2026-06-17
+
+### Changed
+- App icon updated: 512×512 1:1, rounded corners (Material 3), transparent background
+- `assets/project.png` is now the primary icon source (replaces `icon.png`)
+- `assets/icon.ico` regenerated with 6 sizes (256→16 px)
+- `assets/feature_graphic.png` regenerated 1024×500 (Google Play)
+- `assets/future_graphic.png` removed (typo filename)
+- Version bumped to 0.3.1
+- `README.md` build commands, git tag, and icon listing updated
+- CI workflow default versions updated to 0.3.1
+
+## [0.3.0] — 2026-06-17
+
+### Added
+- `wol_app/hwid.py` — stable platform-specific HWID (Windows MachineGUID, macOS IOPlatformUUID, Linux machine-id, Android ID, iOS identifierForVendor) with disk caching
+- `tests/test_strings.py` — 7 tests for locale detection and string tables
+- `tests/test_paths.py` — 4 tests for data directory resolution
+- `tests/test_crash.py` — 6 tests for crash log read/write/clear
+- `tests/test_config.py` — 2 tests for version constant
+- `tests/test_property.py` — 5 property-based tests (hypothesis) for crypto roundtrip, MAC validation, device serialisation
+- `.github/workflows/build-ios.yml` — manual iOS IPA build workflow (`workflow_dispatch`)
+- Russian locale (`ru`) with auto-detection fallback in `strings.py`
+- Undo for device deletion — SnackBar with "Undo" action restores the deleted device
+- Long-press on device card copies MAC address to clipboard
+- Subnet-directed broadcast checkbox (hidden by default, toggleable in code)
+- Pluggable persistent storage backend for rate-limiting (`set_storage_backend`)
+- Structured logging via `logging` module throughout the codebase
+- Material 3 Dynamic Colors support — button accent colours derived from theme
+- `paths.clear_cache()` for test isolation
+- `security.set_storage_backend()` for Flet `client_storage` integration
+
+### Changed
+- Key derivation now uses `get_stable_hwid()` instead of `uuid.getnode()` — HWID is cached on disk, platform-specific, and survives Android MAC randomisation
+- Rate-limiting counter persists to file by default; UI can inject Flet `client_storage`
+- All bare `except:` clauses replaced with specific exception types
+- `load_devices()` consolidates error handling into two except blocks (was four)
+- `pyproject.toml` version bumped to 0.3.0
+- `config.py` fallback version updated to 0.3.0
+- `VERSION` in `README.md` build commands updated to 0.3.0
+
+### Fixed
+- `page.client_storage` crash on Flet 0.85.3 — guarded with `hasattr`
+- `page.set_clipboard` crash on Flet 0.85.3 — guarded with `hasattr`
+- HWID instability on Android where `uuid.getnode()` returns `02:00:00:00:00:00`
+- Deprecated `locale.getdefaultlocale()` replaced with Windows API + `setlocale`
+- SnackBar `action_color` parameter removed (not supported in Flet 0.85.3)
+- Deletion confirmation dialog — user confirms before device is removed
+- `crypto.decrypt()` now validates ciphertext length before slicing nonce
+- `storage.load_devices()` catches `ValueError` for corrupted ciphertext (short nonce)
+- SnackBar with explicit `duration=4000` — auto-dismisses
+- `logger.error` format includes exception type (`type(exc).__name__`) for empty-message exceptions like `InvalidTag`
+
 ## [0.2.1] — 2026-06-17
 
 ### Added

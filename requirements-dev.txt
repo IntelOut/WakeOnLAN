@@ -7,3 +7,4 @@ pytest-html>=4.0
 ruff>=0.15
 mypy>=1.0
 pylint>=3.0
+hypothesis>=6.0
