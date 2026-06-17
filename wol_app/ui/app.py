@@ -86,22 +86,28 @@ class WolApp:
             label=s["name"], hint_text=s["name_hint"],
             prefix_icon=ft.Icons.LABEL_OUTLINE, border_radius=12, expand=True,
         )
-        self.save_btn = ft.FilledTonalButton(
+        self.save_btn = ft.FilledButton(
             content=ft.Row([
-                ft.Icon(ft.Icons.SAVE, size=18),
-                ft.Text(s["save"]),
-            ], spacing=4),
-            on_click=self._on_save,
+                ft.Icon(ft.Icons.SAVE, size=20, color=ft.Colors.GREY_400),
+                ft.Text(s["save"], size=16, color=ft.Colors.GREY_400),
+            ], alignment=ft.MainAxisAlignment.CENTER, spacing=6),
+            expand=True, on_click=self._on_save,
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=12),
+                padding=ft.Padding.symmetric(vertical=14),
+                bgcolor="#073B7E",
+            ),
         )
         self.wake_btn = ft.FilledButton(
             content=ft.Row([
-                ft.Icon(ft.Icons.POWER_SETTINGS_NEW, size=20),
-                ft.Text(s["wake"], size=16),
+                ft.Icon(ft.Icons.POWER_SETTINGS_NEW, size=20, color=ft.Colors.GREY_400),
+                ft.Text(s["wake"], size=16, color=ft.Colors.GREY_400),
             ], alignment=ft.MainAxisAlignment.CENTER, spacing=6),
             expand=True, on_click=self._on_wake,
             style=ft.ButtonStyle(
                 shape=ft.RoundedRectangleBorder(radius=12),
                 padding=ft.Padding.symmetric(vertical=14),
+                bgcolor="#073B7E",
             ),
         )
         self.loading = ft.ProgressRing(width=20, height=20, visible=False)
@@ -115,6 +121,7 @@ class WolApp:
                 alignment=ft.MainAxisAlignment.CENTER,
                 expand=True,
             ),
+            alignment=ft.alignment.Alignment.CENTER,
             expand=True,
         )
         self._device_list = ft.Container(expand=True)
