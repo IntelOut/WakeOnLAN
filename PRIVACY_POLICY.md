@@ -1,25 +1,37 @@
 # Privacy Policy / Политика конфиденциальности
 
+**Last updated / Обновлено: 17 июня 2026 г.**
+
+***REMOVED***
+
 ## English
 
-**WakeOnLAN** does not collect, store, or transmit any personal data.
+**WakeOnLAN** does not collect, store, or transmit personal data.
 
-- **Data stored locally**: Device names and MAC addresses are saved in a local JSON file on your device only. This data never leaves your device.
-- **Network traffic**: The app sends Wake-on-LAN magic packets as UDP broadcast messages on your local network. These packets contain the target device's MAC address and are not transmitted over the internet.
-- **No analytics**: The app does not use analytics services, crash reporting, or any third-party SDKs that collect data.
-- **No internet access**: The app only sends UDP broadcast packets on the local network. No data is sent to external servers.
+- **Local storage only**: Device names, MAC addresses, IPs, and ports are stored in a local JSON file on your device. Data never leaves your device.
+- **Network traffic**: Only UDP broadcast Wake-on-LAN magic packets on the local network. No data is sent to external servers.
+- **No analytics, no ads, no tracking**: No third-party SDKs, crash reporters, or analytics.
+- **No account required**: No registration, sign-in, or account creation.
+- **Permissions**: `INTERNET` (for UDP broadcast), `ACCESS_NETWORK_STATE` (for connection check).
 
-If you have questions, contact: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
+Data remains solely on your device and is deleted upon app uninstallation. You can delete individual device entries at any time through the app interface.
+
+**Contact**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
 
 ***REMOVED***
 
 ## Русский
 
-**WakeOnLAN** не собирает, не хранит и не передаёт никакие персональные данные.
+**WakeOnLAN** не собирает, не хранит и не передаёт персональные данные.
 
-- **Локальное хранение**: Имена устройств и MAC-адреса сохраняются только локально в JSON-файл на вашем устройстве. Эти данные никогда не покидают ваше устройство.
-- **Сетевой трафик**: Приложение отправляет Wake-on-LAN magic-пакеты как UDP broadcast в вашей локальной сети. Пакеты содержат MAC-адрес целевого устройства и не передаются через интернет.
-- **Нет аналитики**: Приложение не использует сервисы аналитики, краш-репорты или сторонние SDK, собирающие данные.
-- **Нет доступа в интернет**: Приложение отправляет только UDP broadcast в локальной сети. Никакие данные не отправляются на внешние серверы.
+- **Только локальное хранение**: Имена устройств, MAC-адреса, IP и порты сохраняются в локальном JSON-файле на вашем устройстве. Данные не покидают устройство.
+- **Сетевой трафик**: Только UDP broadcast Wake-on-LAN пакеты в локальной сети. Данные не передаются на внешние серверы.
+- **Без аналитики, рекламы и трекинга**: Никаких сторонних SDK, краш-репортов или систем аналитики.
+- **Без регистрации**: Не требуется учётная запись или вход.
+- **Разрешения**: `INTERNET` (UDP broadcast), `ACCESS_NETWORK_STATE` (проверка подключения).
 
-Вопросы: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
+Данные хранятся исключительно на устройстве Пользователя и удаляются при удалении приложения. Пользователь может удалить отдельные записи в любой момент через интерфейс приложения.
+
+Продолжая использовать Приложение, Пользователь подтверждает согласие с настоящей Политикой (п. 1 ч. 1 ст. 6 152-ФЗ).
+
+**Контакты**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
