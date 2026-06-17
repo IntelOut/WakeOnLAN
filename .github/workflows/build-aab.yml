@@ -107,6 +107,9 @@ jobs:
             exit 1
           fi
 
+      - name: Clean build cache
+        run: rm -rf ~/.flet ~/.pub-cache/hosted
+
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v5
         with:
