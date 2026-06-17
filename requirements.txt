@@ -1,2 +1,2 @@
 flet>=0.85.2
-cryptography>=44.0
+cryptography>=43.0
