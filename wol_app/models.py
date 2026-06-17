@@ -1,27 +1,35 @@
-from dataclasses import asdict, dataclass, field
+"""Device data model for Wake-on-LAN."""
 
-from wol_app.config import DEFAULT_IP, DEFAULT_PORT
+from dataclasses import asdict, dataclass
 
 
-@dataclass(slots=True)
+@dataclass
 class Device:
+    """A network device that can be woken via Wake-on-LAN.
+
+    Attributes:
+        name: Human-readable device label.
+        mac: MAC address in XX:XX:XX:XX:XX:XX format.
+        ip: Target IP or broadcast address (default 255.255.255.255).
+        port: UDP port (default 9).
+
+    """
+
     name: str
     mac: str
-    ip: str = DEFAULT_IP
-    port: int = DEFAULT_PORT
-    group: str = ""
-    last_woken: float | None = field(default=None, compare=False)
+    ip: str = "255.255.255.255"
+    port: int = 9
 
     def to_dict(self) -> dict:
+        """Serialize to a JSON-compatible dictionary."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Device":
+        """Deserialize from a dictionary created by `to_dict`."""
         return cls(
             name=data.get("name", ""),
             mac=data.get("mac", ""),
-            ip=data.get("ip", DEFAULT_IP),
-            port=data.get("port", DEFAULT_PORT),
-            group=data.get("group", ""),
-            last_woken=data.get("last_woken"),
+            ip=data.get("ip", "255.255.255.255"),
+            port=data.get("port", 9),
         )
