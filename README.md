@@ -30,13 +30,15 @@
 main.py                  # Точка входа
 wol_app/
   __init__.py
-  config.py              # Версия
+  config.py              # Версия (читается из pyproject.toml)
   crash.py               # Crash-log: перехват и просмотр
   crypto.py              # AES-256-GCM шифрование (ключ от HWID + соль)
   models.py              # Device dataclass
+  paths.py               # Централизованное разрешение data_dir
   protocol.py            # MAC-валидация, magic packet, отправка
+  security.py            # Rate-limiting дешифрования (5 ошибок → 60s блокировка)
   storage.py             # Зашифрованное JSON-сохранение устройств
-  strings.py             # EN-строки
+  strings.py             # EN-строки с поддержкой локалей
   ui/
     __init__.py           # Re-export WolApp
     app.py                # WolApp — основной класс UI (с докстрингами)
@@ -53,11 +55,12 @@ screenshots/
 tests/
   conftest.py             # Фикстура patched_storage
   test_crypto.py          # AES-256-GCM шифрование и дешифрование
+  test_e2e.py             # Smoke-тесты виджетов
+  test_integration.py     # Межслойные тесты
   test_protocol.py        # MAC, normalize, send
+  test_security.py        # Rate-limiting дешифрования
   test_storage.py         # Device model + encrypted I/O
   test_ui.py              # WolApp controller
-  test_integration.py     # Межслойные тесты
-  test_e2e.py             # Smoke-тесты виджетов
 ```
 
 ---
@@ -104,9 +107,16 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
   platform, machine, processor) + случайной 32-байтовой соли через
   PBKDF2-HMAC-SHA256 (100k итераций). Без физического доступа к устройству
   прочитать сохранённые данные невозможно.
+- **Резервная копия соли**: Помимо основного файла `.salt` создаётся резервная
+  копия `.salt.backup`. Если основной файл удалён, резервная копия
+  восстанавливается автоматически.
+- **Rate-limiting дешифрования**: После 5 последовательных неудачных попыток
+  дешифрования (например, из-за смены HWID) дальнейшие попытки блокируются
+  на 60 секунд. Сохранение новых устройств также блокируется, чтобы
+  предотвратить случайную потерю существующих данных.
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast),
   не передаются через интернет.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением
-  перед отправкой.
+  перед отправкой. Пустые MAC-адреса отклоняются на уровне протокола.
 - **Обработка ошибок**: Все сетевые ошибки обрабатываются с выводом сообщения
   пользователю.

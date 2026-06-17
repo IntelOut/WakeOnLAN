@@ -5,20 +5,9 @@ import sys
 import traceback
 from datetime import datetime
 
+from wol_app.paths import data_dir as _data_dir
+
 CRASH_LOG = "crash.log"
-
-
-def _data_dir() -> str:
-    if "WOL_DATA_DIR" in os.environ:
-        return os.environ["WOL_DATA_DIR"]
-    home = os.path.expanduser("~")
-    data_dir = os.path.join(home, ".wol_data")
-    try:
-        os.makedirs(data_dir, exist_ok=True)
-        return data_dir
-    except (OSError, PermissionError):
-        app_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        return os.path.join(app_root, ".wol_data")
 
 
 def _path() -> str:
