@@ -1,7 +1,7 @@
 # WakeOnLAN
 
 Мобильное приложение для отправки Wake-on-LAN magic-пакетов через UDP broadcast.
-Сохранение устройств в JSON, Material 3, тёмная/светлая тема (системная).
+Сохранение устройств в JSON, Material 3, тёмная тема.
 
 [![Test](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml)
 
@@ -13,9 +13,10 @@
 - Сохранение нескольких устройств с именем и per-device IP/порт
 - Автоформатирование и валидация MAC-адреса
 - Редактирование и удаление сохранённых устройств
-- Material 3 (системная тёмная/светлая тема)
+- Material 3, тёмная тема, accent #073B7E
 - ProgressRing при отправке, SnackBar с результатом
 - Асинхронная отправка с таймаутом 10с
+- Crash-log: перехват и просмотр ошибок через long-press на иконке
 
 ***REMOVED***
 
@@ -26,19 +27,24 @@ main.py                  # Точка входа
 wol_app/
   __init__.py
   config.py              # Версия
+  crash.py               # Crash-log: перехват и просмотр
   models.py              # Device dataclass
   protocol.py            # MAC-валидация, magic packet, отправка
   storage.py             # JSON-сохранение устройств
   strings.py             # EN-строки
   ui/
     __init__.py           # Re-export WolApp
-    app.py                # WolApp — основной класс UI
+    app.py                # WolApp — основной класс UI (с докстрингами)
     widgets.py            # Виджеты (карточка устройства)
 assets/
   icon.png               # Иконка 1024×1024
   icon256.png             # Иконка 256×256
   icon.ico                # ICO (для desktop, если нужно)
   feature_graphic.png     # Графика для Google Play (1024×500)
+screenshots/
+  Screenshot1.png         # Скриншоты приложения
+  Screenshot2.png
+  Screenshot3.png
 tests/
   conftest.py             # Фикстура patched_storage
   test_protocol.py        # MAC, normalize, send
@@ -55,7 +61,7 @@ tests/
 ***REMOVED***
 pip install flet
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.1.0 \
+  --build-version 0.1.2 \
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
@@ -73,12 +79,12 @@ APK появится в `build/apk/`.
 
 ***REMOVED***
 
-При пуше тега `v<version>-android.<number>` GitHub Actions собирает APK
+***REMOVED***
 ***REMOVED***
 
 ***REMOVED***
-git tag v1.0.0-android.1
-git push origin v1.0.0-android.1
+git tag v0.1.2
+git push origin v0.1.2
 ***REMOVED***
 
 ***REMOVED***
@@ -153,7 +159,7 @@ Permissions добавляются автоматически Flet при сбо
 
 - Формат: 9:16 portrait
 - Количество: 2–8 штук
-- Можно сделать через `flet run` на desktop и сделать скриншоты эмуляции Android
+- Актуальные скриншоты: `screenshots/`
 
 ### Feature Graphic
 
