@@ -119,19 +119,16 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 > - Send WOL magic packets with one tap
 > - Save your devices with custom names, IP addresses and ports
 > - MAC address auto-formatting and validation
-> - Material 3 design with system dark/light theme
+> - Material 3 dark theme
 > - Edit or delete saved devices
 >
 > WakeOnLAN works by sending UDP broadcast packets on your local network.
 > The target device must support Wake-on-LAN and be connected to the same
 > local network.
 
-### Privacy Policy
+### Privacy Policy & User Agreement
 
-URL: `https://intelout.github.io/Wol_apk/PRIVACY_POLICY.md`
-(или GitHub Pages, или Raw GitHub link)
-
-См. [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+См. [PRIVACY_POLICY.md](PRIVACY_POLICY.md) и [USER_AGREEMENT.md](USER_AGREEMENT.md) (bilingual EN/RU).
 
 ### Data Safety (Google Play Console)
 
