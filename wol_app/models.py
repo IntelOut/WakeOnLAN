@@ -10,7 +10,6 @@ class Device:
     Attributes:
         name: Human-readable device label.
         mac: MAC address in XX:XX:XX:XX:XX:XX format.
-        ip: Target IP or broadcast address (default 255.255.255.255).
         port: UDP port (default 9).
 
     """

@@ -13,18 +13,18 @@
 ## Функции
 
 - Отправка WOL magic packet по UDP broadcast
-- Сохранение нескольких устройств с именем и per-device IP/порт
+- Сохранение нескольких устройств с именем и per-device портом
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt)
 - Автоформатирование и валидация MAC-адреса
 - Редактирование и удаление сохранённых устройств
-- Undo для удаления (SnackBar с кнопкой "Отмена")
 - Долгое нажатие на карточке — копирование MAC в буфер обмена
-- Материал 3, тёмная тема, Dynamic Colors (Monet)
+- Материал 3, тёмная тема, переключатель темы DARK/LIGHT
 - ProgressRing при отправке, SnackBar с результатом
 - Асинхронная отправка с таймаутом 10с
 - Crash-log: перехват и просмотр ошибок через long-press на иконке
 - Rate-limiting дешифрования (5 ошибок → 60s блокировка)
-- Локализация: английский + русский (автоопределение)
+- Локализация: английский + русский (автоопределение + ручной переключатель)
+- Иконка окна для desktop-сборок
 
 ***REMOVED***
 
@@ -38,52 +38,63 @@ wol_app/
   crash.py               # Crash-log: перехват и просмотр
   crypto.py              # AES-256-GCM шифрование (ключ от HWID + соль)
   hwid.py                # Стабильный HWID (платформозависимый, кэшируется)
-  models.py              # Device dataclass
+  models.py              # Device dataclass (ip deprecated)
   paths.py               # Централизованное разрешение data_dir (с кэшем)
   protocol.py            # MAC-валидация, magic packet, отправка
   security.py            # Rate-limiting дешифрования (с pluggable storage)
   storage.py             # Зашифрованное JSON-сохранение устройств
-  strings.py             # EN + RU строки с автоопределением локали
+  strings.py             # EN + RU строки с автоопределением и переключателем локали
+  py.typed               # PEP 561 маркер типов
   ui/
     __init__.py           # Re-export WolApp
-    app.py                # WolApp — основной класс UI
+    app.py                # WolApp — основной класс UI (MAC + Port)
     widgets.py            # Виджеты (карточка устройства)
+.pylintrc                # Pylint конфиг
 assets/
   project.png            # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
   icon.png               # Копия project.png
+  icon.ico               # Иконка окна для Windows desktop
   feature_graphic.png     # Графика для Google Play (1024×500)
-screenshots/
-  Screenshot1.png         # Скриншоты приложения
-  Screenshot2.png
-  Screenshot3.png
+  icon256.png            # Иконка 256×256
 tests/
   conftest.py             # Фикстура patched_storage
+  test_bench.py           # Бенчмарк derive_key()
   test_config.py          # Версия приложения
   test_crash.py           # Crash-log read/clear
   test_crypto.py          # AES-256-GCM шифрование и дешифрование, HWID
-  test_e2e.py             # Smoke-тесты виджетов
+  test_hwid.py            # HWID кэширование, seed, mock-тесты платформ
   test_integration.py     # Межслойные тесты
   test_paths.py           # Разрешение data_dir
   test_property.py        # Property-based тесты (hypothesis)
   test_protocol.py        # MAC, normalize, send
   test_storage.py         # Device model + encrypted I/O (включая rate-limiting)
-  test_strings.py         # Локализация
+  test_strings.py         # Локализация + _detect_locale
   test_ui.py              # WolApp controller
+  test_widgets.py         # Smoke-тесты виджетов
 ***REMOVED***
 
 ***REMOVED***
 
-***REMOVED*** APK
+***REMOVED***
 
 ***REMOVED***
 pip install -r requirements.txt
+
+# Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.3.1 \
-***REMOVED***
+  --build-version 0.3.2 \
 ***REMOVED***
 ***REMOVED***
 
-APK появится в `build/apk/`.
+***REMOVED***
+flet build windows --project-name WakeOnLAN \
+  --build-version 0.3.2 \
+***REMOVED***
+***REMOVED*** \
+  --icon assets/icon.ico
+***REMOVED***
+
+APK появится в `build/apk/`, Windows exe в `build/windows/`.
 
 ***REMOVED***
 

@@ -113,12 +113,10 @@ class TestWolApp:
         app = WolApp(page)
         app.mac.value = "AA:BB:CC:DD:EE:FF"
         app.name.value = "X"
-        app.ip.value = "10.0.0.1"
         app.port.value = "7"
         app._editing = 0
         app._clear_form()
         assert app.mac.value == ""
-        assert app.ip.value == "255.255.255.255"
         assert app.port.value == "9"
         assert app.name.value == ""
         assert app._editing == -1

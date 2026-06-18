@@ -1,3 +1,18 @@
+"""WolApp UI controller — Flet-based Material 3 interface for Wake-on-LAN.
+
+Layout (top to bottom):
+  Header:   app icon (long-press → crash log), title, locale/theme toggles
+  Form:     Save device (section header)
+            MAC address — full width (auto-format + debounced validation)
+            name — full width
+            [port 100px] [Save — remaining width]
+            ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
+            Wake Up — full width + loading spinner
+  List:     saved device cards or empty state
+
+Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
+"""
+
 import asyncio
 import logging
 
@@ -6,12 +21,10 @@ import flet as ft
 from wol_app.models import Device
 from wol_app.protocol import normalize_mac, send_wol, validate_mac
 from wol_app.storage import load_devices, save_devices
-from wol_app.strings import get_strings
+from wol_app.strings import _detect_locale, get_strings
 from wol_app.ui.widgets import build_device_card
 
 logger = logging.getLogger(__name__)
-
-s = get_strings()
 
 
 def _parse_port(raw: str) -> int | None:
@@ -32,9 +45,8 @@ class WolApp:
 
     def __init__(self, page: ft.Page, crash_log: str | None = None):
         """Bind the page, build the UI, and optionally show a crash banner."""
-        global s
-        s = get_strings()
         self.page = page
+        self.s = get_strings()
         self._sending = False
         self._editing = -1
         self._snackbar: ft.SnackBar | None = None
@@ -44,14 +56,28 @@ class WolApp:
         if crash_log:
             self._show_crash_badge(crash_log)
 
+    @property
+    def s(self) -> dict[str, str]:
+        """Localised UI string table (EN/RU)."""
+        return self._strings
+
+    @s.setter
+    def s(self, value: dict[str, str]):
+        self._strings = value
+
+    def _cancel_mac_debounce(self):
+        if self._mac_debounce_task:
+            self._mac_debounce_task.cancel()
+            self._mac_debounce_task = None
+
     def _show_crash_badge(self, log: str):
         """Show a snackbar hint that a crash log is available."""
-        self._show_snack("Crash log available — long-press icon to view", True)
+        self._show_snack(self.s["crash_badge"], True)
 
     def _show_crash_dialog(self, log: str):
         """Display a dialog with the full crash log content."""
         dlg: ft.AlertDialog = ft.AlertDialog(
-            title=ft.Text("Crash Log", weight=ft.FontWeight.W_700),
+            title=ft.Text(self.s["crash_title"], weight=ft.FontWeight.W_700),
             content=ft.Container(
                 ft.Column([
                     ft.Text(log, size=11, font_family="monospace", selectable=True),
@@ -59,8 +85,8 @@ class WolApp:
                 height=400,
             ),
             actions=[
-                ft.TextButton("Clear", on_click=lambda _: self._clear_crash_and_close(dlg)),
-                ft.TextButton("Close", on_click=lambda _: self._close_dlg(dlg)),
+                ft.TextButton(self.s["clear"], on_click=lambda _: self._clear_crash_and_close(dlg)),
+                ft.TextButton(self.s["close"], on_click=lambda _: self._close_dlg(dlg)),
             ],
         )
         self.page.show_dialog(dlg)
@@ -91,7 +117,7 @@ class WolApp:
             d = devices.pop(idx)
             save_devices(devices)
             self._refresh()
-            self._show_snack(s["device_deleted"].format(name=d.name))
+            self._show_snack(self.s["device_deleted"].format(name=d.name))
 
     def _on_delete_confirmed(self, dlg, mac: str):
         """Close the confirmation dialog and proceed with device deletion."""
@@ -103,34 +129,31 @@ class WolApp:
         """Copy text to the system clipboard."""
         if hasattr(self.page, "set_clipboard"):
             self.page.set_clipboard(text)
-        self._show_snack(s["copied"])
+        self._show_snack(self.s["copied"])
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
         self._button_bg = self.page.theme.color_scheme.primary if self.page.theme else None
         self.mac = ft.TextField(
-            label=s["mac"], hint_text=s["mac_hint"],
+            label=self.s["mac"], hint_text=self.s["mac_hint"],
             prefix_icon=ft.Icons.WIFI, border_radius=12, expand=True,
             on_change=self._on_mac_change,
         )
-        self.ip = ft.TextField(
-            label=s["ip"], hint_text=s["ip_hint"],
-            prefix_icon=ft.Icons.LAN, border_radius=12, expand=True,
-            value="255.255.255.255",
-        )
         self.port = ft.TextField(
-            label=s["port"], hint_text=s["port_hint"],
+            label=self.s["port"], hint_text=self.s["port_hint"],
             prefix_icon=ft.Icons.SETTINGS_ETHERNET, border_radius=12,
             value="9", width=100,
         )
         self.name = ft.TextField(
-            label=s["name"], hint_text=s["name_hint"],
+            label=self.s["name"], hint_text=self.s["name_hint"],
             prefix_icon=ft.Icons.LABEL_OUTLINE, border_radius=12, expand=True,
         )
+        _save_btn_text = ft.Text(self.s["save"], size=16)
+        self._save_btn_text = _save_btn_text
         self.save_btn = ft.FilledButton(
             content=ft.Row([
-                ft.Icon(ft.Icons.SAVE, size=20, color=ft.Colors.GREY_400),
-                ft.Text(s["save"], size=16, color=ft.Colors.GREY_400),
+                ft.Icon(ft.Icons.SAVE, size=20),
+                _save_btn_text,
             ], alignment=ft.MainAxisAlignment.CENTER, spacing=6),
             expand=True, on_click=self._on_save,
             style=ft.ButtonStyle(
@@ -138,10 +161,12 @@ class WolApp:
                 padding=ft.Padding.symmetric(vertical=14),
             ),
         )
+        _wake_btn_text = ft.Text(self.s["wake"], size=16)
+        self._wake_btn_text = _wake_btn_text
         self.wake_btn = ft.FilledButton(
             content=ft.Row([
-                ft.Icon(ft.Icons.POWER_SETTINGS_NEW, size=20, color=ft.Colors.GREY_400),
-                ft.Text(s["wake"], size=16, color=ft.Colors.GREY_400),
+                ft.Icon(ft.Icons.POWER_SETTINGS_NEW, size=20),
+                _wake_btn_text,
             ], alignment=ft.MainAxisAlignment.CENTER, spacing=6),
             expand=True, on_click=self._on_wake,
             style=ft.ButtonStyle(
@@ -149,19 +174,14 @@ class WolApp:
                 padding=ft.Padding.symmetric(vertical=14),
             ),
         )
-        self.broadcast_checkbox = ft.Checkbox(
-            label=s["use_broadcast"],
-            value=True,
-            visible=False,
-            on_change=self._on_broadcast_toggle,
-        )
         self.loading = ft.ProgressRing(width=20, height=20, visible=False)
         self.list_view = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
+        self._empty_text = ft.Text(self.s["no_devices"], size=16, color=ft.Colors.GREY_500,
+                                    text_align=ft.TextAlign.CENTER)
         self.empty = ft.Container(
             content=ft.Column(
                 [ft.Icon(ft.Icons.DEVICES_OTHER_OUTLINED, size=64, color=ft.Colors.GREY_400),
-                 ft.Text(s["no_devices"], size=16, color=ft.Colors.GREY_500,
-                         text_align=ft.TextAlign.CENTER)],
+                 self._empty_text],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 alignment=ft.MainAxisAlignment.CENTER,
                 expand=True,
@@ -170,6 +190,27 @@ class WolApp:
             expand=True,
         )
         self._device_list = ft.Container(expand=True)
+
+        locale_code = self._detect_current_locale()
+        self._locale_btn = ft.TextButton(
+            content=ft.Text(locale_code.upper(), size=14),
+            on_click=self._on_locale_toggle,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4, vertical=0)),
+        )
+        self._theme_icon_btn = ft.IconButton(
+            icon=ft.Icons.LIGHT_MODE,
+            tooltip=self.s["toggle_theme"],
+            on_click=self._on_theme_toggle,
+            icon_size=20,
+        )
+
+        _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
+        _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
+                                  color=ft.Colors.GREY_500)
+        self._title_text = _title_text
+        self._subtitle_text = _subtitle_text
+        _save_device_header = ft.Text(self.s["save_device"], size=16, weight=ft.FontWeight.W_600)
+        self._save_device_header = _save_device_header
 
         self.page.add(
             ft.SafeArea(
@@ -183,20 +224,19 @@ class WolApp:
                                     if self._crash_log else None,
                                 ),
                                 ft.Column([
-                                    ft.Text("WakeOnLAN", size=20, weight=ft.FontWeight.W_700),
-                                    ft.Text("Just another Wake-on-LAN utility", size=12,
-                                            color=ft.Colors.GREY_500),
-                                ], spacing=0),
+                                    _title_text,
+                                    _subtitle_text,
+                                ], spacing=0, expand=True),
+                                ft.Row([self._locale_btn, self._theme_icon_btn], spacing=0),
                             ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                             ft.Divider(height=12),
-                            ft.Row([self.mac], vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                            ft.Text("Save device", size=16, weight=ft.FontWeight.W_600),
-                            ft.Row([self.name, self.save_btn],
+                            _save_device_header,
+                            ft.Row([self.mac],
                                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                            ft.Row([self.ip, self.port],
+                            ft.Row([self.name],
                                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                            ft.Row([self.broadcast_checkbox],
-                                   alignment=ft.MainAxisAlignment.START),
+                            ft.Row([self.port, self.save_btn],
+                                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
                             ft.Divider(height=8),
                             self.wake_btn,
                             ft.Row([self.loading],
@@ -216,20 +256,48 @@ class WolApp:
 
         self._refresh()
 
-    def _on_broadcast_toggle(self, e):
-        """Toggle between broadcast and custom IP mode."""
-        if self.broadcast_checkbox.value:
-            self.ip.value = "255.255.255.255"
-            self.ip.read_only = True
-        else:
-            self.ip.read_only = False
+    def _detect_current_locale(self) -> str:
+        return _detect_locale()
+
+    def _on_locale_toggle(self, e):
+        label = self._locale_btn.content
+        current = label.value if label else "EN"
+        locale = "ru" if current == "EN" else "en"
+        self.s = get_strings(locale)
+        label.value = locale.upper()
+        self._rebuild_ui_labels()
+        self._refresh()
         self.page.update()
+
+    def _on_theme_toggle(self, e):
+        if self.page.theme_mode in (ft.ThemeMode.DARK, None):
+            self.page.theme_mode = ft.ThemeMode.LIGHT
+            self._theme_icon_btn.icon = ft.Icons.DARK_MODE
+        else:
+            self.page.theme_mode = ft.ThemeMode.DARK
+            self._theme_icon_btn.icon = ft.Icons.LIGHT_MODE
+        self.page.update()
+
+    def _rebuild_ui_labels(self):
+        self.mac.label = self.s["mac"]
+        self.mac.hint_text = self.s["mac_hint"]
+        self.port.label = self.s["port"]
+        self.port.hint_text = self.s["port_hint"]
+        self.name.label = self.s["name"]
+        self.name.hint_text = self.s["name_hint"]
+        self._save_btn_text.value = self.s["save"]
+        self._wake_btn_text.value = self.s["wake"]
+        self._title_text.value = self.s["app_title"]
+        self._subtitle_text.value = self.s["app_subtitle"]
+        self._save_device_header.value = self.s["save_device"]
+        self._empty_text.value = self.s["no_devices"]
+        self._theme_icon_btn.tooltip = self.s["toggle_theme"]
 
     async def _debounced_mac_format(self):
         """Debounced MAC validation: wait 100ms then update error state."""
         await asyncio.sleep(0.1)
         current = self.mac.value or ""
-        self.mac.error_text = None if not current.strip() or validate_mac(current) else s["invalid_mac"]
+        self.mac.error_text = None if not current.strip() or validate_mac(current) else self.s["invalid_mac"]
         self.page.update()
 
     def _on_mac_change(self, e):
@@ -240,7 +308,7 @@ class WolApp:
             formatted = ":".join(cleaned[i:i+2].upper() for i in range(0, 12, 2))
             if formatted != raw:
                 self.mac.value = formatted
-                self.mac.error_text = None if validate_mac(formatted) else s["invalid_mac"]
+                self.mac.error_text = None if validate_mac(formatted) else self.s["invalid_mac"]
                 self.page.update()
                 return
         if self._mac_debounce_task:
@@ -274,13 +342,17 @@ class WolApp:
         self.page.update()
 
     async def _flash_button(self, btn: ft.FilledButton):
-        """Flash button background to GREY_400 for 150ms."""
+        """Briefly change button overlay to indicate press feedback."""
         assert btn.style is not None
-        original = btn.style.bgcolor
-        btn.style.bgcolor = ft.Colors.GREY_400
+        original = btn.style.overlay_color
+        btn.style.overlay_color = (
+            ft.Colors.with_opacity(0.24, ft.Colors.ON_PRIMARY)
+            if hasattr(ft.Colors, "with_opacity")
+            else "#40FFFFFF"
+        )
         self.page.update()
         await asyncio.sleep(0.15)
-        btn.style.bgcolor = original
+        btn.style.overlay_color = original
         self.page.update()
 
     def _on_save(self, e):
@@ -289,17 +361,16 @@ class WolApp:
         mac = self.mac.value.strip() if self.mac.value else ""
         name = self.name.value.strip() if self.name.value else ""
         if not validate_mac(mac):
-            self._show_snack(s["invalid_mac"], True)
+            self._show_snack(self.s["invalid_mac"], True)
             return
         if not name:
-            self._show_snack(s["enter_name"], True)
+            self._show_snack(self.s["enter_name"], True)
             return
-        ip = self.ip.value.strip() or "255.255.255.255"
         port = _parse_port(self.port.value)
         if port is None:
-            self._show_snack(s["invalid_port"], True)
+            self._show_snack(self.s["invalid_port"], True)
             return
-        dev = Device(name=name, mac=normalize_mac(mac), ip=ip, port=port)
+        dev = Device(name=name, mac=normalize_mac(mac), port=port)
         devices = load_devices()
         if 0 <= self._editing < len(devices):
             devices[self._editing] = dev
@@ -309,14 +380,14 @@ class WolApp:
         try:
             save_devices(devices)
         except PermissionError as exc:
-            self._show_snack(f"{s['save_failed']}: {exc}", True)
+            self._show_snack(f"{self.s['save_failed']}: {exc}", True)
             return
         except OSError as exc:
-            self._show_snack(f"{s['save_failed']}: {exc}", True)
+            self._show_snack(f"{self.s['save_failed']}: {exc}", True)
             return
         self._clear_form()
         self._refresh()
-        self._show_snack(s["device_saved"].format(name=name))
+        self._show_snack(self.s["device_saved"].format(name=name))
 
     def _on_wake(self, e):
         """Start the WOL send task."""
@@ -327,19 +398,18 @@ class WolApp:
         """Send a WOL magic packet and show the result."""
         mac = mac_address or (self.mac.value.strip() if self.mac.value else "")
         if not validate_mac(mac):
-            self._show_snack(s["invalid_mac"], True)
+            self._show_snack(self.s["invalid_mac"], True)
             return
-        ip = self.ip.value.strip() or "255.255.255.255"
         port = _parse_port(self.port.value)
         if port is None:
-            self._show_snack(s["invalid_port"], True)
+            self._show_snack(self.s["invalid_port"], True)
             return
         self._sending = True
         self.wake_btn.disabled = True
         self.loading.visible = True
         self.page.update()
 
-        ok, msg = await send_wol(mac, ip, port)
+        ok, msg = await send_wol(mac, "255.255.255.255", port)
 
         self._sending = False
         self.wake_btn.disabled = False
@@ -349,7 +419,6 @@ class WolApp:
     def _wake_device(self, dev: Device):
         """Pre-fill form from a saved device and wake it immediately."""
         self.mac.value = dev.mac
-        self.ip.value = dev.ip
         self.port.value = str(dev.port)
         self.page.run_task(self._flash_button, self.wake_btn)
         self.page.run_task(self._do_wake, dev.mac)
@@ -362,7 +431,6 @@ class WolApp:
             d = devices[idx]
             self.mac.value = d.mac
             self.name.value = d.name
-            self.ip.value = d.ip
             self.port.value = str(d.port)
             self._editing = idx
             self.page.update()
@@ -370,12 +438,12 @@ class WolApp:
     def _confirm_delete_device(self, mac: str, name: str):
         """Show confirmation dialog before deleting a device."""
         dlg: ft.AlertDialog = ft.AlertDialog(
-            title=ft.Text(s["delete_title"], weight=ft.FontWeight.W_700),
-            content=ft.Text(s["delete_body"].format(name=name)),
+            title=ft.Text(self.s["delete_title"], weight=ft.FontWeight.W_700),
+            content=ft.Text(self.s["delete_body"].format(name=name)),
             actions=[
-                ft.TextButton(s["cancel"], on_click=lambda _: self._close_dlg(dlg)),
+                ft.TextButton(self.s["cancel"], on_click=lambda _: self._close_dlg(dlg)),
                 ft.TextButton(
-                    s["confirm"],
+                    self.s["confirm"],
                     on_click=lambda _: self._on_delete_confirmed(dlg, mac),
                 ),
             ],
@@ -390,7 +458,8 @@ class WolApp:
         for i, d in enumerate(devices):
             self.list_view.controls.append(
                 build_device_card(d, i, self._wake_device, self._edit_device,
-                                  self._confirm_delete_device, self._copy_to_clipboard))
+                                  self._confirm_delete_device, self.s,
+                                  self._copy_to_clipboard))
         if devices:
             self._device_list.content = self.list_view
         else:
@@ -401,7 +470,6 @@ class WolApp:
         """Reset all form fields and exit editing mode."""
         self.mac.value = ""
         self.mac.error_text = None
-        self.ip.value = "255.255.255.255"
         self.port.value = "9"
         self.name.value = ""
         self._editing = -1
