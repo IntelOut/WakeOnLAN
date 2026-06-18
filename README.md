@@ -82,13 +82,13 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.3.2 \
+  --build-version 0.4.0 \
   --build-number 1 \
   --org com.intelout.wol
 
 # Windows desktop (exe)
 flet build windows --project-name WakeOnLAN \
-  --build-version 0.3.2 \
+  --build-version 0.4.0 \
   --build-number 1 \
   --company com.intelout.wol \
   --icon assets/icon.ico
@@ -104,8 +104,8 @@ APK появится в `build/apk/`, Windows exe в `build/windows/`.
 и создаёт GitHub Release.
 
 ```bash
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 ---
