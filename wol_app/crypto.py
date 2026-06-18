@@ -11,17 +11,16 @@ The ``data_dir`` argument must point to the same directory for
 
 A backup copy of the salt is saved as ``.salt.backup`` and restored
 if the primary salt file goes missing.
+
+Derived keys are cached per (data_dir, salt) pair with a 1-hour TTL
+to avoid repeated PBKDF2 iterations.
 """
 
 import hashlib
 import os
-import platform
 import secrets
-import socket
-import sys
-import uuid
+import time
 
-from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from wol_app.hwid import get_stable_hwid
@@ -29,7 +28,8 @@ from wol_app.hwid import get_stable_hwid
 _SALT_FILE = ".salt"
 _SALT_BACKUP_FILE = ".salt.backup"
 
-_key_cache: dict[tuple[str, bytes], tuple[bytes, bytes]] = {}
+_CACHE_TTL = 3600
+_key_cache: dict[tuple[str, bytes], tuple[bytes, bytes, float]] = {}
 
 
 def _salt_path(data_dir: str) -> str:
@@ -76,17 +76,21 @@ def _load_or_generate_salt(data_dir: str) -> bytes:
 def derive_key(data_dir: str) -> bytes:
     """Derive an AES-256 key from device HWID + random salt via PBKDF2-HMAC-SHA256.
 
-    Results are cached per (data_dir, salt_sha256) tuple so that key
-    derivation is automatically invalidated when the on-disk salt changes.
+    Results are cached per (data_dir, salt_sha256) tuple with a TTL so that
+    key derivation is automatically invalidated when the on-disk salt changes
+    and old entries expire after one hour.
     """
+    now = time.time()
     salt = _load_or_generate_salt(data_dir)
     salt_digest = hashlib.sha256(salt).digest()
     cache_key = (data_dir, salt_digest)
     if cache_key in _key_cache:
-        return _key_cache[cache_key][1]
+        _stored_digest, key, ts = _key_cache[cache_key]
+        if now - ts < _CACHE_TTL:
+            return key
     seed = get_stable_hwid()
     key = hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, 100000, dklen=32)
-    _key_cache[cache_key] = (salt_digest, key)
+    _key_cache[cache_key] = (salt_digest, key, now)
     return key
 
 
@@ -104,47 +108,6 @@ def encrypt(plaintext: bytes, data_dir: str) -> bytes:
     aesgcm = AESGCM(key)
     nonce = os.urandom(12)
     return nonce + aesgcm.encrypt(nonce, plaintext, None)
-
-
-def _legacy_collect_seed() -> bytes:
-    """Gather device identifiers using the old v0.2.x method.
-
-    Used only for migrating data encrypted with ``uuid.getnode()``-based keys.
-    ``platform.processor()`` is included for backward compatibility with
-    existing encrypted data.  Empty strings are still joined (as ``b""``)
-    to preserve the exact byte sequence produced by earlier versions.
-    """
-    parts = [
-        str(uuid.getnode()).encode(),
-        socket.gethostname().encode(),
-        sys.platform.encode(),
-        platform.machine().encode(),
-        platform.processor().encode(),
-    ]
-    return b"|".join(parts)
-
-
-def _derive_legacy_key(data_dir: str) -> bytes:
-    """Derive an AES-256 key using the legacy v0.2.x seed method."""
-    salt = _load_or_generate_salt(data_dir)
-    seed = _legacy_collect_seed()
-    return hashlib.pbkdf2_hmac("sha256", seed, salt, 100000, dklen=32)
-
-
-def decrypt_legacy(ciphertext: bytes, data_dir: str) -> bytes | None:
-    """Try to decrypt with the legacy v0.2.x key.
-
-    Returns plaintext on success, ``None`` if authentication fails.
-    """
-    if len(ciphertext) < 13:
-        return None
-    key = _derive_legacy_key(data_dir)
-    aesgcm = AESGCM(key)
-    nonce = ciphertext[:12]
-    try:
-        return aesgcm.decrypt(nonce, ciphertext[12:], None)
-    except InvalidTag:
-        return None
 
 
 def decrypt(ciphertext: bytes, data_dir: str) -> bytes:

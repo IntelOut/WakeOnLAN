@@ -44,6 +44,11 @@ class TestKeyDerivation:
         key2 = crypto.derive_key(data_dir)
         assert key1 == key2
 
+    def test_deterministic_within_ttl(self, data_dir):
+        key1 = crypto.derive_key(data_dir)
+        key2 = crypto.derive_key(data_dir)
+        assert key1 == key2
+
     def test_different_dirs_produce_different_keys(self, data_dir):
         key1 = crypto.derive_key(data_dir)
         other = tempfile.mkdtemp(prefix="wol_crypto2_")

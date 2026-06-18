@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] — 2026-06-18
+
+### Added
+- Manual locale switch (EN/RU TextButton) and theme toggle (DARK/LIGHT IconButton) in header
+- `py.typed` marker (PEP 561)
+- `tests/test_hwid.py` — 10 HWID caching + 3 platform-specific mock tests
+- `tests/test_crash.py` — 6 crash log read/write/clear tests
+- `tests/test_bench.py` — PBKDF2 benchmark (0.068s avg)
+- `tests/test_strings.py` — `_detect_locale()` coverage (5 mock tests)
+- `requirements-dev.lock.txt` — pinned dev dependency versions
+- Desktop window icon (`assets/icon.ico` via `page.window.window_icon`)
+
+### Changed
+- Pylint config migrated from `pyproject.toml` to `.pylintrc`
+- `test_e2e.py` renamed to `test_widgets.py` (smoke tests, not e2e)
+- `IP` field (mask) removed from UI — packets always use `255.255.255.255`
+- `Device.ip` marked as deprecated in models.py docstring
+- `s` global variable → instance-level `self.s` property in `WolApp`
+- `_mac_debounce_task` cleanup fix (cancel on destroy)
+- Key derivation cache now has 1-hour TTL (`crypto.py`)
+- Button colours follow Material Design 3 (`on-primary` instead of hardcoded grey)
+- `_flash_button` uses `overlay_color` instead of `bgcolor` for theme-aware feedback
+- All hardcoded strings moved to `strings.py` (subtitle, crash dialog, tooltips, etc.)
+- App subtitle kept as untranslated slogan (`Just another Wake-on-LAN utility`)
+
+### Removed
+- Legacy v0.2.x migration code (`_legacy_collect_seed`, `_derive_legacy_key`, `decrypt_legacy`, `_migrate_if_needed`)
+- Dead `broadcast_checkbox` widget (was `visible=False`)
+- `ip`, `ip_hint`, `copy_ip` string keys (no longer used in UI)
+- `[tool.pylint.*]` section from `pyproject.toml`
+
 ## [0.3.1] — 2026-06-17
 
 ### Changed
