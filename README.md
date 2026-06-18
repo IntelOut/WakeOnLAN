@@ -3,8 +3,8 @@
 Мобильное приложение для отправки Wake-on-LAN magic-пакетов через UDP broadcast.
 Сохранение устройств в AES-256-GCM зашифрованном JSON, Material 3, тёмная тема.
 
-[![Test](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/Wol_apk/actions/workflows/test.yml)
-[![Build Android](https://github.com/IntelOut/Wol_apk/actions/workflows/release-android.yml/badge.svg)](https://github.com/IntelOut/Wol_apk/actions/workflows/release-android.yml)
+[![Test](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml)
+***REMOVED***
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue?logo=python)](https://python.org)
 [![Flet](https://img.shields.io/badge/flet-%E2%89%A50.85.2-2ea44f)](https://flet.dev)
 
