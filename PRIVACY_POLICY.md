@@ -16,7 +16,7 @@
 
 Data remains solely on your device and is deleted upon app uninstallation. You can delete individual device entries at any time through the app interface.
 
-**Contact**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
+**Contact**: [GitHub Issues](https://github.com/IntelOut/WakeOnLAN/issues)
 
 See also: [License Agreement](LICENSE) | [User Agreement](USER_AGREEMENT.md)
 
@@ -36,6 +36,6 @@ See also: [License Agreement](LICENSE) | [User Agreement](USER_AGREEMENT.md)
 
 Продолжая использовать Приложение, Пользователь подтверждает согласие с настоящей Политикой (п. 1 ч. 1 ст. 6 152-ФЗ).
 
-**Контакты**: [GitHub Issues](https://github.com/IntelOut/Wol_apk/issues)
+**Контакты**: [GitHub Issues](https://github.com/IntelOut/WakeOnLAN/issues)
 
 См. также: [Лицензионное соглашение](LICENSE) | [Пользовательское соглашение](USER_AGREEMENT.md)
