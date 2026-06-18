@@ -1,9 +1,6 @@
-name: Build AAB
+name: Build AAB (Manual)
 
 on:
-  push:
-    tags:
-      - "v*android*aab*"
   workflow_dispatch:
     inputs:
       version:
