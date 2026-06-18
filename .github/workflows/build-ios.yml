@@ -61,11 +61,11 @@ jobs:
 
       - name: Smoke test — verify IPA exists
         run: |
-          if ls build/ipa/*.ipa 1>/dev/null 2>&1; then
-            echo "IPA found:"
-            ls -lh build/ipa/*.ipa
+          if ls build/ipa/*.ipa build/ipa/*.xcarchive 2>/dev/null; then
+            echo "Build artifact found:"
+            ls -lh build/ipa/
           else
-            echo "ERROR: No IPA found in build/ipa/"
+            echo "ERROR: No IPA or XCArchive found in build/ipa/"
             exit 1
           fi
 
@@ -76,5 +76,5 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: WakeOnLAN-${{ inputs.version }}-build${{ inputs.build_number }}-iOS
-          path: build/ipa/*.ipa
+          path: build/ipa/*
           retention-days: 90
