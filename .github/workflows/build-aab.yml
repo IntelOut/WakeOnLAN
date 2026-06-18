@@ -8,7 +8,7 @@ on:
     inputs:
       version:
         description: "Build version (semver, e.g. 0.4.0)"
-      - id: version
+        required: true
         default: "0.4.0"
         type: string
       build_number:
