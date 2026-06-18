@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] — 2026-06-18
+
+### Changed
+- Version bumped to 0.4.0 (minor — layout changes, removed legacy migration, pinned deps)
+
 ## [0.3.2] — 2026-06-18
 
 ### Added

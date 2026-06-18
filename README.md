@@ -82,13 +82,13 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.3.2 \
+  --build-version 0.4.0 \
 ***REMOVED***
 ***REMOVED***
 
 ***REMOVED***
 flet build windows --project-name WakeOnLAN \
-  --build-version 0.3.2 \
+  --build-version 0.4.0 \
 ***REMOVED***
 ***REMOVED*** \
   --icon assets/icon.ico
@@ -104,8 +104,8 @@ APK появится в `build/apk/`, Windows exe в `build/windows/`.
 ***REMOVED***
 
 ***REMOVED***
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push origin v0.4.0
 ***REMOVED***
 
 ***REMOVED***
