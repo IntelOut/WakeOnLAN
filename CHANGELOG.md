@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.1] — 2026-06-21
+
+### Added
+- Version number displayed in header below subtitle (`v0.4.1`)
+
+### Changed
+- Version bumped to 0.4.1
+
 ## [0.4.0] — 2026-06-18
 
 ### Changed
