@@ -1,7 +1,7 @@
 """WolApp UI controller — Flet-based Material 3 interface for Wake-on-LAN.
 
 Layout (top to bottom):
-  Header:   app icon (long-press → crash log), title, locale/theme toggles
+  Header:   app icon (long-press → crash log), title, subtitle, version, locale/theme toggles
   Form:     Save device (section header)
             MAC address — full width (auto-format + debounced validation)
             name — full width
