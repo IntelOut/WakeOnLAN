@@ -18,6 +18,7 @@ import logging
 
 import flet as ft
 
+from wol_app import VERSION
 from wol_app.models import Device
 from wol_app.protocol import normalize_mac, send_wol, validate_mac
 from wol_app.storage import load_devices, save_devices
@@ -207,8 +208,10 @@ class WolApp:
         _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
         _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
                                   color=ft.Colors.GREY_500)
+        _version_text = ft.Text(f"v{VERSION}", size=10, color=ft.Colors.GREY_400)
         self._title_text = _title_text
         self._subtitle_text = _subtitle_text
+        self._version_text = _version_text
         _save_device_header = ft.Text(self.s["save_device"], size=16, weight=ft.FontWeight.W_600)
         self._save_device_header = _save_device_header
 
@@ -226,6 +229,7 @@ class WolApp:
                                 ft.Column([
                                     _title_text,
                                     _subtitle_text,
+                                    _version_text,
                                 ], spacing=0, expand=True),
                                 ft.Row([self._locale_btn, self._theme_icon_btn], spacing=0),
                             ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
