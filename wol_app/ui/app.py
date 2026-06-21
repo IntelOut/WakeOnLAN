@@ -204,6 +204,7 @@ class WolApp:
             on_click=self._on_theme_toggle,
             icon_size=20,
         )
+        self._logo_image = ft.Image(src="project.png", width=64, height=64)
 
         _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
         _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
@@ -222,7 +223,7 @@ class WolApp:
                         ft.Column([
                             ft.Row([
                                 ft.GestureDetector(
-                                    content=ft.Image(src="project.png", width=64, height=64),
+                                    content=self._logo_image,
                                     on_long_press=lambda _: self._show_crash_dialog(self._crash_log)
                                     if self._crash_log else None,
                                 ),
@@ -277,9 +278,11 @@ class WolApp:
         if self.page.theme_mode in (ft.ThemeMode.DARK, None):
             self.page.theme_mode = ft.ThemeMode.LIGHT
             self._theme_icon_btn.icon = ft.Icons.DARK_MODE
+            self._logo_image.src = "project_light.png"
         else:
             self.page.theme_mode = ft.ThemeMode.DARK
             self._theme_icon_btn.icon = ft.Icons.LIGHT_MODE
+            self._logo_image.src = "project.png"
         self.page.update()
 
     def _rebuild_ui_labels(self):
