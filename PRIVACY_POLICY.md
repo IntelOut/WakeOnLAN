@@ -8,7 +8,7 @@
 
 **WakeOnLAN** does not collect, store, or transmit personal data.
 
-- **Local storage only**: Device names, MAC addresses, IPs, and ports are stored in a local JSON file on your device. Data never leaves your device.
+- **Local storage only**: Device names and MAC addresses are stored in an encrypted local JSON file on your device. Data never leaves your device.
 - **Network traffic**: Only UDP broadcast Wake-on-LAN magic packets on the local network. No data is sent to external servers.
 - **No analytics, no ads, no tracking**: No third-party SDKs, crash reporters, or analytics.
 - **No account required**: No registration, sign-in, or account creation.
@@ -26,7 +26,7 @@ See also: [License Agreement](LICENSE) | [User Agreement](USER_AGREEMENT.md)
 
 **WakeOnLAN** не собирает, не хранит и не передаёт персональные данные.
 
-- **Только локальное хранение**: Имена устройств, MAC-адреса, IP и порты сохраняются в локальном JSON-файле на вашем устройстве. Данные не покидают устройство.
+- **Только локальное хранение**: Имена устройств и MAC-адреса сохраняются в зашифрованном JSON-файле на вашем устройстве. Данные не покидают устройство.
 - **Сетевой трафик**: Только UDP broadcast Wake-on-LAN пакеты в локальной сети. Данные не передаются на внешние серверы.
 - **Без аналитики, рекламы и трекинга**: Никаких сторонних SDK, краш-репортов или систем аналитики.
 - **Без регистрации**: Не требуется учётная запись или вход.
