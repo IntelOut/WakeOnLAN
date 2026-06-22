@@ -209,7 +209,7 @@ class WolApp:
         _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
         _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
                                   color=ft.Colors.GREY_500)
-        _version_text = ft.Text(f"v{VERSION}", size=10, color=ft.Colors.GREY_400)
+        _version_text = ft.Text(f"v{VERSION} (с) IntelOut", size=10, color=ft.Colors.GREY_400)
         self._title_text = _title_text
         self._subtitle_text = _subtitle_text
         self._version_text = _version_text
