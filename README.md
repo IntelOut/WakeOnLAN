@@ -13,65 +13,73 @@
 ## Функции
 
 - Отправка WOL magic packet по UDP broadcast
-- Сохранение нескольких устройств с именем и per-device портом
+- Сохранение нескольких устройств с именем и per-device портом (1–65535)
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt)
-- Автоформатирование и валидация MAC-адреса
-- Редактирование и удаление сохранённых устройств
+- Автоформатирование и debounced-валидация MAC-адреса
+- Редактирование и удаление сохранённых устройств (с диалогом подтверждения)
 - Долгое нажатие на карточке — копирование MAC в буфер обмена
+- Пробуждение устройства из списка одним нажатием
 - Материал 3, тёмная тема, переключатель темы DARK/LIGHT
-- ProgressRing при отправке, SnackBar с результатом
+- ProgressRing при отправке, SnackBar с результатом всех операций
 - Асинхронная отправка с таймаутом 10с
-- Crash-log: перехват и просмотр ошибок через long-press на иконке
+- Crash-log: перехват и просмотр ошибок через long-press на иконке, очистка из диалога
 - Отображение версии приложения в хэдере под подзаголовком
-- Rate-limiting дешифрования (5 ошибок → 60s блокировка)
+- Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet client_storage)
 - Локализация: английский + русский (автоопределение + ручной переключатель)
-- Иконка окна для desktop-сборок
+- Десктопная иконка окна, адаптивные иконки для Android
 
 ---
 
 ## Структура проекта
 
 ```
-main.py                  # Точка входа
+main.py                  # Точка входа — инициализация Flet, тема, storage backend
 wol_app/
-  __init__.py
-  config.py              # Версия (читается из pyproject.toml)
-  crash.py               # Crash-log: перехват и просмотр
-  crypto.py              # AES-256-GCM шифрование (ключ от HWID + соль)
-  hwid.py                # Стабильный HWID (платформозависимый, кэшируется)
-  models.py              # Device dataclass (ip deprecated)
-  paths.py               # Централизованное разрешение data_dir (с кэшем)
-  protocol.py            # MAC-валидация, magic packet, отправка
-  security.py            # Rate-limiting дешифрования (с pluggable storage)
-  storage.py             # Зашифрованное JSON-сохранение устройств
-  strings.py             # EN + RU строки с автоопределением и переключателем локали
-  py.typed               # PEP 561 маркер типов
+  __init__.py             # Re-export VERSION
+  config.py               # Версия (читается из pyproject.toml)
+  crash.py                # Crash-log: перехват (sys.excepthook) и просмотр
+  crypto.py               # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
+  hwid.py                 # Стабильный HWID (платформозависимый сбор, SHA-256, кэш с backup)
+  models.py               # Device dataclass (ip deprecated, port default 9)
+  paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
+  protocol.py             # MAC-валидация, normalize, magic packet, async отправка
+  security.py             # Rate-limiting дешифрования (файл + pluggable storage)
+  storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
+  strings.py              # EN + RU локализация с автоопределением и ручным переключателем
+  py.typed                # PEP 561 маркер типов
   ui/
-    __init__.py           # Re-export WolApp
-    app.py                # WolApp — основной класс UI (MAC + Port)
-    widgets.py            # Виджеты (карточка устройства)
-.pylintrc                # Pylint конфиг
+    __init__.py            # Re-export WolApp
+    app.py                 # WolApp — контроллер UI (форма + список устройств)
+    widgets.py             # Виджеты (карточка устройства)
+pyproject.toml             # Метаданные проекта, ruff, mypy, pytest конфиг
+.pylintrc                  # Pylint конфиг
+.pre-commit-config.yaml    # Pre-commit хуки (ruff, mypy, pylint, pytest)
 assets/
-  project.png            # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
-  icon.png               # Копия project.png
-  icon.ico               # Иконка окна для Windows desktop
-  feature_graphic.png     # Графика для Google Play (1024×500)
-  icon256.png            # Иконка 256×256
+  project.png              # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
+  icon.png                 # Копия project.png
+  icon.ico                 # Иконка окна для Windows desktop (6 размеров)
+  feature_graphic.png      # Графика для Google Play (1024×500)
+  icon256.png              # Иконка 256×256
+.github/workflows/
+  test.yml                 # CI: ruff → mypy → pylint → pytest + coverage
+  build-aab.yml            # Сборка Android AAB (workflow_dispatch)
+  build-ios.yml            # Сборка iOS IPA (workflow_dispatch, macOS runner)
+  release-android.yml      # Релиз APK (тег v*android* или workflow_dispatch)
 tests/
-  conftest.py             # Фикстура patched_storage
-  test_bench.py           # Бенчмарк derive_key()
-  test_config.py          # Версия приложения
-  test_crash.py           # Crash-log read/clear
-  test_crypto.py          # AES-256-GCM шифрование и дешифрование, HWID
-  test_hwid.py            # HWID кэширование, seed, mock-тесты платформ
-  test_integration.py     # Межслойные тесты
-  test_paths.py           # Разрешение data_dir
-  test_property.py        # Property-based тесты (hypothesis)
-  test_protocol.py        # MAC, normalize, send
-  test_storage.py         # Device model + encrypted I/O (включая rate-limiting)
-  test_strings.py         # Локализация + _detect_locale
-  test_ui.py              # WolApp controller
-  test_widgets.py         # Smoke-тесты виджетов
+  conftest.py              # Фикстура patched_storage (tempdir + env var)
+  test_bench.py            # Бенчмарк derive_key() (PBKDF2, <5s)
+  test_config.py           # Версия приложения (формат X.Y.Z)
+  test_crash.py            # Crash-log read/clear (6 тестов)
+  test_crypto.py           # AES-256-GCM шифрование, salt, key derivation (17 тестов)
+  test_hwid.py             # HWID кэширование, seed, платформенные mock-тесты
+  test_integration.py      # Межслойные тесты (storage + protocol)
+  test_paths.py            # Разрешение data_dir (env, создание, кэш)
+  test_property.py         # Property-based тесты (hypothesis: crypto, MAC, Device)
+  test_protocol.py         # MAC-валидация, normalize, send_wol
+  test_storage.py          # Device model + encrypted I/O (включая rate-limiting)
+  test_strings.py          # Локализация + _detect_locale (12 тестов)
+  test_ui.py               # WolApp controller (15 тестов с mocked Flet page)
+  test_widgets.py          # Smoke-тесты виджетов
 ```
 
 ---
@@ -130,15 +138,23 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 - **Резервная копия соли**: Помимо основного файла `.salt` создаётся резервная
   копия `.salt.backup`. Если основной файл удалён, резервная копия
   восстанавливается автоматически.
+- **Резервная копия HWID**: Аналогично соли — HWID кэшируется в `.hwid`
+  с резервной копией `.hwid.backup`. Если оба файла удалены, HWID
+  перевычисляется заново (существующие данные становятся недешифруемыми).
+- **Кэш ключа**: Производный AES-256 ключ кэшируется в памяти на 1 час
+  (TTL), чтобы избежать повторного PBKDF2 при каждом чтении данных.
 - **Rate-limiting дешифрования**: После 5 последовательных неудачных попыток
   дешифрования (например, из-за смены HWID) дальнейшие попытки блокируются
-  на 60 секунд. Счётчик сохраняется на диск (или в Flet `client_storage`).
+  на 60 секунд. Счётчик сохраняется на диск и опционально в Flet
+  `client_storage` (переживает переустановку приложения).
   Сохранение новых устройств также блокируется, чтобы
   предотвратить случайную потерю существующих данных.
-- **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast),
-  не передаются через интернет.
+- **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast,
+  адрес `255.255.255.255`), не передаются через интернет. Таймаут сокета 10s.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением
-  перед отправкой. Пустые MAC-адреса отклоняются на уровне протокола.
+  перед отправкой. Валидация debounced (100ms после последнего ввода).
+  Пустые MAC-адреса отклоняются на уровне протокола.
+- **Валидация порта**: Порт проверяется на диапазон 1–65535 (пустое поле → 9).
 - **Обработка ошибок**: Все сетевые ошибки обрабатываются с выводом сообщения
-  пользователю. Unhandled exceptions записываются в crash.log.
-- **Логирование**: Структурированное логирование через `logging` модуль.
+  пользователю через SnackBar. Unhandled exceptions записываются в crash.log
+  через `sys.excepthook`.
