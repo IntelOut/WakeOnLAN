@@ -25,7 +25,7 @@ class TestDevice:
 
     def test_to_dict(self):
         d = Device(name="PC", mac="AA:BB:CC:DD:EE:FF")
-        assert d.to_dict() == {"name": "PC", "mac": "AA:BB:CC:DD:EE:FF", "ip": "255.255.255.255", "port": 9}
+        assert d.to_dict() == {"name": "PC", "mac": "AA:BB:CC:DD:EE:FF", "port": 9}
 
     def test_from_dict(self):
         d = Device.from_dict({"name": "PC", "mac": "AA:BB:CC:DD:EE:FF", "ip": "10.0.0.1", "port": 7})
@@ -45,7 +45,7 @@ class TestDevice:
         assert d.mac == ""
 
     def test_roundtrip(self):
-        orig = Device(name="PC", mac="AA:BB:CC:DD:EE:FF", ip="10.0.0.1", port=7)
+        orig = Device(name="PC", mac="AA:BB:CC:DD:EE:FF", port=7)
         assert Device.from_dict(orig.to_dict()) == orig
 
     def test_inequality(self):

@@ -1,10 +1,16 @@
-"""Entry point for the Wake-on-LAN Flet application."""
+"""Entry point for the Wake-on-LAN Flet application.
+
+Initialises crash handler, injects ``client_storage`` backend into
+both :mod:`wol_app.security` (decryption rate-limiter) and
+:mod:`wol_app.ratelimit` (WOL send rate-limiter), then launches
+the :class:`~wol_app.ui.WolApp` controller.
+"""
 
 import logging
 
 import flet as ft
 
-from wol_app import security
+from wol_app import ratelimit, security
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
 from wol_app.ui import WolApp
@@ -23,6 +29,7 @@ def main(page: ft.Page):
 
     if hasattr(page, "client_storage"):
         security.set_storage_backend(page.client_storage)
+        ratelimit.set_storage_backend(page.client_storage)
 
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.DARK

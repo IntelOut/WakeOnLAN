@@ -6,6 +6,11 @@ can be overridden with the ``WOL_DATA_DIR`` environment variable.
 The ``ip`` field in persisted data is ignored on load (kept for
 backward compatibility with v0.2-v0.3).  All packets are sent to
 the global broadcast ``255.255.255.255``.
+
+.. note::
+    When the decryption rate-limiter is active, :func:`load_devices`
+    returns an empty list silently — callers should check
+    :func:`~wol_app.security.check_decryption_allowed` beforehand.
 """
 
 import json
@@ -30,8 +35,32 @@ def _path() -> str:
     return os.path.join(_data_dir(), DATA_FILE)
 
 
+def clear_data() -> None:
+    """Delete the encrypted device file.
+
+    Useful for recovery when decryption fails due to a key mismatch
+    (e.g. HWID or salt change).  The data directory and salt files
+    are left intact.
+    """
+    p = _path()
+    try:
+        if os.path.exists(p):
+            os.remove(p)
+            logger.info("Cleared device data at %s", p)
+    except OSError as exc:
+        logger.error("Failed to clear device data: %s", exc)
+        raise PermissionError(f"Failed to clear device data: {exc}") from exc
+
+
 def load_devices() -> list[Device]:
-    """Load saved devices from encrypted disk.  Returns an empty list on any error."""
+    """Load saved devices from encrypted disk.  Returns an empty list on any error.
+
+    .. note::
+        When the decryption rate-limiter is locked out, the function
+        logs a warning and returns an empty list.  Callers should
+        check :func:`~wol_app.security.check_decryption_allowed`
+        before calling to distinguish "no data" from "locked out".
+    """
     p = _path()
     if not os.path.exists(p):
         return []

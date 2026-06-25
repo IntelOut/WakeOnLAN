@@ -2,7 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.4.1] — 2026-06-21
+## [0.5.0] — 2026-06-25
+
+### Added
+- WOL packet rate-limiting (`wol_app/ratelimit.py`) — max 10 sends per 60s rolling window, file + pluggable `client_storage` persistence
+- Haptic/vibration feedback on send (`_haptic_feedback` in UI controller, platform-aware)
+- Async device loading — `_refresh_async` runs `load_devices()` in thread executor, non-blocking PBKDF2 on first launch
+- Loading indicator (`_list_loading` ProgressRing) shown during async device list refresh
+- Lottie/Bodymovin animation support (`wol_app/lottie.py`) — WebView-based dotlottie-player with Flet-native fallback (pulse/shake animations)
+- Built-in Lottie animations for empty state (pulse), sending (spinner), error (shake)
+- `decryption_locked`, `wol_rate_limited`, `loading_devices` locale keys (EN/RU)
+- `SCHEMA_VERSION` constant in `crypto.py` — embedded as AAD in AES-GCM (downgrade protection)
+- `threading.Lock` for `_key_cache` in `crypto.py` — concurrent access safety
+- `tests/test_ratelimit.py` — 7 unit tests for WOL rate-limiting
+
+### Changed
+- `Device.to_dict()` no longer serialises deprecated `ip` field (backward-compatible `from_dict` keeps reading it)
+- `load_devices()` docstring now explicitly warns about rate-limit silent empty-list return
+- `WolApp.__init__` sets initial `_device_list.content` to empty state immediately (async refresh follows)
+- `main.py` injects `client_storage` backend into both `security` and `ratelimit`
+- `encrypt()` output format: `nonce (12B) || SCHEMA_VERSION (1B) || AESGCM_output`
+- `decrypt()` tries AAD verification with `SCHEMA_VERSION` first, falls back to `None` for v0.2–v0.4 data
+
+### Fixed
+- `crypto` AAD `None` → `SCHEMA_VERSION` for downgrade-attack protection
+- `_key_cache` global dict wrapped with `threading.Lock`
+- test `test_different_nonce_each_time` — clears salt between encryptions to force different keys
+- test `test_roundtrip` — no longer expects `ip` in round-trip (field dropped from serialisation)
 
 ### Added
 - Version number displayed in header below subtitle (`v0.4.1`)

@@ -8,7 +8,13 @@ Layout (top to bottom):
             [port 100px] [Save — remaining width]
             ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
             Wake Up — full width + loading spinner
-  List:     saved device cards or empty state
+  List:     saved device cards or empty state (async-loaded via thread executor)
+
+Features:
+  - Async device list refresh (PBKDF2 in thread executor, non-blocking startup)
+  - WOL send rate-limiting (10/60s via :mod:`wol_app.ratelimit`)
+  - Haptic/vibration feedback on send (platform-aware)
+  - WOL rate-limit check before every send
 
 Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
 """
@@ -49,6 +55,7 @@ class WolApp:
         self.page = page
         self.s = get_strings()
         self._sending = False
+        self._loading = False
         self._editing = -1
         self._snackbar: ft.SnackBar | None = None
         self._crash_log = crash_log
@@ -56,6 +63,7 @@ class WolApp:
         self._build_ui()
         if crash_log:
             self._show_crash_badge(crash_log)
+        page.run_task(self._refresh_async)
 
     @property
     def s(self) -> dict[str, str]:
@@ -87,6 +95,7 @@ class WolApp:
             ),
             actions=[
                 ft.TextButton(self.s["clear"], on_click=lambda _: self._clear_crash_and_close(dlg)),
+                ft.TextButton(self.s["reset_data"], on_click=lambda _: self._confirm_reset_data(dlg)),
                 ft.TextButton(self.s["close"], on_click=lambda _: self._close_dlg(dlg)),
             ],
         )
@@ -117,7 +126,7 @@ class WolApp:
         if idx >= 0:
             d = devices.pop(idx)
             save_devices(devices)
-            self._refresh()
+            await self._refresh_async()
             self._show_snack(self.s["device_deleted"].format(name=d.name))
 
     def _on_delete_confirmed(self, dlg, mac: str):
@@ -126,11 +135,53 @@ class WolApp:
         self.page.pop_dialog()
         self.page.run_task(self._delete_device, mac)
 
+    def _confirm_reset_data(self, dlg):
+        """Show confirmation before clearing all saved device data."""
+        dlg.open = False
+        self.page.pop_dialog()
+        confirm_dlg: ft.AlertDialog = ft.AlertDialog(
+            title=ft.Text(self.s["reset_data_title"], weight=ft.FontWeight.W_700),
+            content=ft.Text(self.s["reset_data_body"]),
+            actions=[
+                ft.TextButton(self.s["cancel"], on_click=lambda _: self._close_dlg(confirm_dlg)),
+                ft.TextButton(
+                    self.s["confirm"],
+                    on_click=lambda _: self._do_reset_data(confirm_dlg),
+                ),
+            ],
+        )
+        self.page.show_dialog(confirm_dlg)
+        self.page.update()
+
+    def _do_reset_data(self, dlg):
+        """Clear saved device data and refresh."""
+        dlg.open = False
+        self.page.pop_dialog()
+        try:
+            from wol_app.storage import clear_data
+            clear_data()
+        except PermissionError as exc:
+            self._show_snack(f"{self.s['save_failed']}: {exc}", True)
+            return
+        self.page.run_task(self._refresh_async)
+        self._show_snack(self.s["data_reset"])
+
     def _copy_to_clipboard(self, text: str):
         """Copy text to the system clipboard."""
         if hasattr(self.page, "set_clipboard"):
             self.page.set_clipboard(text)
         self._show_snack(self.s["copied"])
+
+    def _haptic_feedback(self):
+        """Trigger haptic/vibration feedback if the platform supports it.
+
+        Falls back silently on platforms without vibration API.
+        """
+        try:
+            if hasattr(self.page, "window") and hasattr(self.page.window, "vibrate"):
+                self.page.window.vibrate(duration=50)
+        except Exception:
+            pass
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
@@ -176,6 +227,9 @@ class WolApp:
             ),
         )
         self.loading = ft.ProgressRing(width=20, height=20, visible=False)
+        self._list_loading = ft.ProgressRing(width=24, height=24, visible=False)
+        self._device_list = ft.Container(expand=True)
+
         self.list_view = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
         self._empty_text = ft.Text(self.s["no_devices"], size=16, color=ft.Colors.GREY_500,
                                     text_align=ft.TextAlign.CENTER)
@@ -190,7 +244,7 @@ class WolApp:
             alignment=ft.alignment.Alignment.CENTER,
             expand=True,
         )
-        self._device_list = ft.Container(expand=True)
+        self._device_list.content = self.empty
 
         locale_code = self._detect_current_locale()
         self._locale_btn = ft.TextButton(
@@ -209,7 +263,7 @@ class WolApp:
         _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
         _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
                                   color=ft.Colors.GREY_500)
-        _version_text = ft.Text(f"v{VERSION} (с) IntelOut", size=10, color=ft.Colors.GREY_400)
+        _version_text = ft.Text(f"v{VERSION} (c) IntelOut", size=10, color=ft.Colors.GREY_400)
         self._title_text = _title_text
         self._subtitle_text = _subtitle_text
         self._version_text = _version_text
@@ -250,7 +304,19 @@ class WolApp:
                         padding=ft.Padding.all(16),
                     ),
                     ft.Container(
-                        self._device_list,
+                        content=ft.Stack([
+                            self._device_list,
+                            ft.Container(
+                                content=ft.Column(
+                                    [self._list_loading],
+                                    alignment=ft.MainAxisAlignment.CENTER,
+                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                ),
+                                alignment=ft.alignment.Alignment.CENTER,
+                                expand=True,
+                                visible=False,
+                            ),
+                        ]),
                         expand=True,
                         padding=ft.Padding(left=16, right=16, bottom=16),
                     ),
@@ -258,8 +324,6 @@ class WolApp:
                 expand=True,
             ),
         )
-
-        self._refresh()
 
     def _detect_current_locale(self) -> str:
         return _detect_locale()
@@ -271,7 +335,7 @@ class WolApp:
         self.s = get_strings(locale)
         label.value = locale.upper()
         self._rebuild_ui_labels()
-        self._refresh()
+        self.page.run_task(self._refresh_async)
         self.page.update()
 
     def _on_theme_toggle(self, e):
@@ -362,6 +426,17 @@ class WolApp:
         btn.style.overlay_color = original
         self.page.update()
 
+    def _check_wol_rate_limit(self) -> bool:
+        """Check WOL rate-limit and show snackbar if blocked.  Returns True if allowed."""
+        from wol_app.paths import data_dir
+        from wol_app.ratelimit import check_send_allowed
+
+        allowed, remaining_or_wait = check_send_allowed(data_dir())
+        if not allowed:
+            self._show_snack(self.s["wol_rate_limited"].format(wait=remaining_or_wait), True)
+            return False
+        return True
+
     def _on_save(self, e):
         """Validate inputs and save the device, updating if editing."""
         self.page.run_task(self._flash_button, self.save_btn)
@@ -393,12 +468,15 @@ class WolApp:
             self._show_snack(f"{self.s['save_failed']}: {exc}", True)
             return
         self._clear_form()
-        self._refresh()
+        self.page.run_task(self._refresh_async)
         self._show_snack(self.s["device_saved"].format(name=name))
 
     def _on_wake(self, e):
         """Start the WOL send task."""
+        if not self._check_wol_rate_limit():
+            return
         self.page.run_task(self._flash_button, self.wake_btn)
+        self._haptic_feedback()
         self.page.run_task(self._do_wake)
 
     async def _do_wake(self, mac_address: str | None = None):
@@ -416,7 +494,11 @@ class WolApp:
         self.loading.visible = True
         self.page.update()
 
+        from wol_app.paths import data_dir
+        from wol_app.ratelimit import record_send
+
         ok, msg = await send_wol(mac, "255.255.255.255", port)
+        record_send(data_dir())
 
         self._sending = False
         self.wake_btn.disabled = False
@@ -425,9 +507,12 @@ class WolApp:
 
     def _wake_device(self, dev: Device):
         """Pre-fill form from a saved device and wake it immediately."""
+        if not self._check_wol_rate_limit():
+            return
         self.mac.value = dev.mac
         self.port.value = str(dev.port)
         self.page.run_task(self._flash_button, self.wake_btn)
+        self._haptic_feedback()
         self.page.run_task(self._do_wake, dev.mac)
 
     def _edit_device(self, mac: str):
@@ -458,10 +543,20 @@ class WolApp:
         self.page.show_dialog(dlg)
         self.page.update()
 
-    def _refresh(self):
-        """Rebuild the device list or show the empty state."""
+    async def _refresh_async(self):
+        """Rebuild the device list asynchronously, showing loading indicator.
+
+        Runs ``load_devices()`` in a thread executor to avoid blocking
+        the UI thread during PBKDF2 key derivation.
+        """
+        self._loading = True
+        self._list_loading.visible = True
+        self.page.update()
+
+        loop = asyncio.get_running_loop()
+        devices = await loop.run_in_executor(None, load_devices)
+
         self.list_view.controls.clear()
-        devices = load_devices()
         for i, d in enumerate(devices):
             self.list_view.controls.append(
                 build_device_card(d, i, self._wake_device, self._edit_device,
@@ -471,6 +566,8 @@ class WolApp:
             self._device_list.content = self.list_view
         else:
             self._device_list.content = self.empty
+        self._loading = False
+        self._list_loading.visible = False
         self.page.update()
 
     def _clear_form(self):

@@ -9,7 +9,7 @@ on:
       version:
         description: "Build version (semver, e.g. 0.4.0)"
         required: true
-        default: "0.4.1"
+        default: "0.5.0"
         type: string
       build_number:
         description: "Build number (integer)"
@@ -60,33 +60,36 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Cache Gradle
+        continue-on-error: true
         uses: actions/cache@v5
         with:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches
             ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('requirements.txt') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Cache Flutter SDK + Dart Pub
+      - name: Cache Flet + Dart Pub
+        continue-on-error: true
         uses: actions/cache@v5
         with:
           path: |
             ${{ env.PUB_CACHE }}
-            ~/flutter
-          key: ${{ runner.os }}-flutter-${{ hashFiles('requirements.txt') }}
+            ~/.flet
+          key: ${{ runner.os }}-flet-${{ hashFiles('requirements.txt') }}
           restore-keys: |
-            ${{ runner.os }}-flutter-
+            ${{ runner.os }}-flet-
 
       - name: Cache Android SDK extras
+        continue-on-error: true
         uses: actions/cache@v5
         with:
           path: |
             /usr/local/lib/android/sdk/build-tools
             /usr/local/lib/android/sdk/platforms
             /usr/local/lib/android/sdk/cmdline-tools
-          key: ${{ runner.os }}-android-sdk-${{ hashFiles('requirements.txt') }}
+          key: ${{ runner.os }}-android-sdk-${{ hashFiles('**/build.gradle*') }}
 
       - name: Build APK
         run: |

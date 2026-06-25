@@ -14,19 +14,24 @@
 
 - Отправка WOL magic packet по UDP broadcast
 - Сохранение нескольких устройств с именем и per-device портом (1–65535)
-- Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt)
+- Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt, PBKDF2 100k)
+- Lottie/Bodymovin анимации (WebView dotlottie-player + Flet-native fallback) для пустого списка, отправки, ошибок
+- Асинхронная загрузка списка устройств (PBKDF2 в thread executor, не блокирует UI)
+- Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window, file + client_storage)
+- Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet client_storage)
 - Автоформатирование и debounced-валидация MAC-адреса
 - Редактирование и удаление сохранённых устройств (с диалогом подтверждения)
 - Долгое нажатие на карточке — копирование MAC в буфер обмена
 - Пробуждение устройства из списка одним нажатием
-- Материал 3, тёмная тема, переключатель темы DARK/LIGHT
+- Тактильный отклик (vibration) на мобильных платформах при отправке
+- Material 3, тёмная тема, переключатель темы DARK/LIGHT
 - ProgressRing при отправке, SnackBar с результатом всех операций
 - Асинхронная отправка с таймаутом 10с
 - Crash-log: перехват и просмотр ошибок через long-press на иконке, очистка из диалога
 - Отображение версии приложения в хэдере под подзаголовком
-- Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet client_storage)
 - Локализация: английский + русский (автоопределение + ручной переключатель)
 - Десктопная иконка окна, адаптивные иконки для Android
+- SCHEMA_VERSION как AAD в AES-GCM (защита от downgrade-атак)
 
 ***REMOVED***
 
@@ -40,9 +45,11 @@ wol_app/
   crash.py                # Crash-log: перехват (sys.excepthook) и просмотр
   crypto.py               # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
   hwid.py                 # Стабильный HWID (платформозависимый сбор, SHA-256, кэш с backup)
+  lottie.py               # Lottie/Bodymovin анимации (WebView dotlottie-player + Flet fallback)
   models.py               # Device dataclass (ip deprecated, port default 9)
   paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
   protocol.py             # MAC-валидация, normalize, magic packet, async отправка
+  ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + client_storage)
   security.py             # Rate-limiting дешифрования (файл + pluggable storage)
   storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
   strings.py              # EN + RU локализация с автоопределением и ручным переключателем
@@ -76,6 +83,7 @@ tests/
   test_paths.py            # Разрешение data_dir (env, создание, кэш)
   test_property.py         # Property-based тесты (hypothesis: crypto, MAC, Device)
   test_protocol.py         # MAC-валидация, normalize, send_wol
+  test_ratelimit.py        # Rate-limiting WOL-пакетов (7 тестов)
   test_storage.py          # Device model + encrypted I/O (включая rate-limiting)
   test_strings.py          # Локализация + _detect_locale (12 тестов)
   test_ui.py               # WolApp controller (15 тестов с mocked Flet page)
@@ -91,13 +99,13 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.4.1 \
+  --build-version 0.5.0 \
 ***REMOVED***
 ***REMOVED***
 
 ***REMOVED***
 flet build windows --project-name WakeOnLAN \
-  --build-version 0.4.1 \
+  --build-version 0.5.0 \
 ***REMOVED***
 ***REMOVED*** \
   --icon assets/icon.ico
@@ -113,8 +121,8 @@ APK появится в `build/apk/`, Windows exe в `build/windows/`.
 ***REMOVED***
 
 ***REMOVED***
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.5.0
+git push origin v0.5.0
 ***REMOVED***
 
 ***REMOVED***
@@ -135,6 +143,9 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
   Windows MachineGUID, macOS IOPlatformUUID, Linux machine-id, Android ID,
   iOS identifierForVendor) + случайной 32-байтовой соли через
   PBKDF2-HMAC-SHA256 (100k итераций). Результат кэшируется на диск.
+- **Downgrade-защита (AAD)**: Начиная с v0.5.0 схема (`SCHEMA_VERSION = b"\x01"`)
+  встраивается как Additional Authenticated Data (AAD) в AES-GCM. Старые
+  ciphertext-ы (v0.2–v0.4) автоматически читаются через fallback без AAD.
 - **Резервная копия соли**: Помимо основного файла `.salt` создаётся резервная
   копия `.salt.backup`. Если основной файл удалён, резервная копия
   восстанавливается автоматически.
@@ -142,13 +153,15 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
   с резервной копией `.hwid.backup`. Если оба файла удалены, HWID
   перевычисляется заново (существующие данные становятся недешифруемыми).
 - **Кэш ключа**: Производный AES-256 ключ кэшируется в памяти на 1 час
-  (TTL), чтобы избежать повторного PBKDF2 при каждом чтении данных.
+  (TTL) с `threading.Lock` для потокобезопасности.
 - **Rate-limiting дешифрования**: После 5 последовательных неудачных попыток
   дешифрования (например, из-за смены HWID) дальнейшие попытки блокируются
   на 60 секунд. Счётчик сохраняется на диск и опционально в Flet
   `client_storage` (переживает переустановку приложения).
   Сохранение новых устройств также блокируется, чтобы
   предотвратить случайную потерю существующих данных.
+- **Rate-limiting отправки**: Не более 10 WOL-пакетов в минуту (rolling window).
+  Счётчик сохраняется на диск и в Flet client_storage.
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast,
   адрес `255.255.255.255`), не передаются через интернет. Таймаут сокета 10s.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением

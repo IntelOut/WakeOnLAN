@@ -47,6 +47,15 @@ _EN: dict[str, str] = {
     "clear": "Clear",
     "close": "Close",
     "toggle_theme": "Toggle theme",
+    "decryption_locked": "Decryption locked — wait 60s",
+    "wol_rate_limited": "Rate limited — wait {wait}s",
+    "loading_devices": "Loading devices…",
+    "reset_data": "Reset data",
+    "reset_data_title": "Clear all devices?",
+    "reset_data_body": "This will delete all saved devices. "
+                       "Use this only if decryption keeps failing and "
+                       "you want to start fresh.",
+    "data_reset": "Device data cleared",
 }
 
 _RU: dict[str, str] = {
@@ -83,6 +92,15 @@ _RU: dict[str, str] = {
     "clear": "Очистить",
     "close": "Закрыть",
     "toggle_theme": "Сменить тему",
+    "decryption_locked": "Расшифровка заблокирована — подождите 60с",
+    "wol_rate_limited": "Лимит отправки — подождите {wait}с",
+    "loading_devices": "Загрузка устройств…",
+    "reset_data": "Сброс данных",
+    "reset_data_title": "Удалить все устройства?",
+    "reset_data_body": "Все сохранённые устройства будут удалены. "
+                       "Используйте, только если расшифровка постоянно "
+                       "ошибется и вы хотите начать заново.",
+    "data_reset": "Данные устройств очищены",
 }
 
 _TABLES: dict[str, dict[str, str]] = {

@@ -1,5 +1,4 @@
 """Unit tests for the WolApp UI controller with a mocked Flet page."""
-
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -53,7 +52,7 @@ class TestWolApp:
         app = WolApp(page)
         assert app.page is page
         assert app._sending is False
-        assert app._editing == -1
+        assert app._loading is False
 
     def test_save_device(self, patched_storage):
         page = _mock_page()
@@ -153,7 +152,7 @@ class TestWolApp:
         save_devices([Device(name="PC", mac="AA:BB:CC:DD:EE:FF")])
         page = _mock_page()
         app = WolApp(page)
-        app._refresh()
+        await app._refresh_async()
         app.mac.value = ""
         with patch("wol_app.ui.app.send_wol", return_value=(True, "sent")):
             app._wake_device(Device(name="PC", mac="AA:BB:CC:DD:EE:FF"))
@@ -191,9 +190,50 @@ class TestWolApp:
         app = WolApp(page)
         assert app._device_list.content is app.empty
 
-    def test_non_empty_state(self, patched_storage):
+    @pytest.mark.asyncio
+    async def test_non_empty_state(self, patched_storage):
         save_devices([Device(name="A", mac="AA:AA:AA:AA:AA:AA")])
         page = _mock_page()
         app = WolApp(page)
+        await app._refresh_async()
         assert len(app.list_view.controls) == 1
         assert app._device_list.content is app.list_view
+
+    def test_init_sets_loading_false(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        assert app._loading is False
+
+    def test_wol_rate_limit_check_allowed(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        assert app._check_wol_rate_limit() is True
+
+    def test_wol_rate_limit_blocked(self, patched_storage):
+        data_dir = __import__("os").environ["WOL_DATA_DIR"]
+        from wol_app.ratelimit import record_send
+        for _ in range(10):
+            record_send(data_dir)
+        page = _mock_page()
+        app = WolApp(page)
+        assert app._check_wol_rate_limit() is False
+
+    def test_wake_button_checks_rate_limit(self, patched_storage):
+        data_dir = __import__("os").environ["WOL_DATA_DIR"]
+        from wol_app.ratelimit import record_send
+        for _ in range(10):
+            record_send(data_dir)
+        page = _mock_page()
+        app = WolApp(page)
+        with patch("wol_app.ui.app.send_wol") as mock_send:
+            app._on_wake(None)
+            mock_send.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_refresh_async_populates_list(self, patched_storage):
+        save_devices([Device(name="A", mac="AA:AA:AA:AA:AA:AA")])
+        page = _mock_page()
+        app = WolApp(page)
+        assert len(app.list_view.controls) == 0
+        await app._refresh_async()
+        assert len(app.list_view.controls) == 1
