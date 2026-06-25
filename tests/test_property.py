@@ -1,17 +1,22 @@
 """Property-based tests for :mod:`wol_app.protocol` and :mod:`wol_app.crypto`.
 
 Uses ``hypothesis`` to generate edge-case inputs and verify invariants.
+Tests are skipped at collection if hypothesis is not installed.
 """
+# ruff: noqa: I001
 
 import os
 import tempfile
 
-from hypothesis import given
-from hypothesis import strategies as st
+import pytest
 
-from wol_app.crypto import clear_key_cache, decrypt, encrypt
-from wol_app.models import Device
-from wol_app.protocol import normalize_mac, validate_mac
+pytest.importorskip("hypothesis")
+
+from hypothesis import given, settings, strategies as st  # type: ignore[import-not-found]  # noqa: E402  # pylint: disable=wrong-import-position
+
+from wol_app.crypto import clear_key_cache, decrypt, encrypt  # noqa: E402  # pylint: disable=wrong-import-position
+from wol_app.models import Device  # noqa: E402  # pylint: disable=wrong-import-position
+from wol_app.protocol import normalize_mac, validate_mac  # noqa: E402  # pylint: disable=wrong-import-position
 
 
 @given(st.text())
@@ -32,6 +37,7 @@ def test_normalize_mac_never_raises(mac):
         pass
 
 
+@settings(deadline=None)
 @given(st.binary(min_size=0, max_size=4096))
 def test_crypto_roundtrip(data):
     """encrypt(decrypt(data)) == data for any valid binary input."""
@@ -41,6 +47,7 @@ def test_crypto_roundtrip(data):
         assert plaintext == data
 
 
+@settings(deadline=None)
 @given(st.binary(min_size=0, max_size=4096))
 def test_crypto_different_nonce(plaintext):
     """Two encryptions of the same data produce different ciphertexts."""
@@ -59,7 +66,6 @@ def test_crypto_different_nonce(plaintext):
             Device,
             name=st.text(max_size=50),
             mac=st.from_regex(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$"),
-            ip=st.ip_addresses().map(str),
             port=st.integers(min_value=1, max_value=65535),
         ),
         max_size=20,

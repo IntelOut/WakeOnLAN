@@ -6,7 +6,7 @@ on:
       version:
         description: "Build version (semver, e.g. 0.4.0)"
         required: true
-        default: "0.4.0"
+        default: "0.5.0"
         type: string
       build_number:
         description: "Build number (integer)"
@@ -41,15 +41,16 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Cache Flutter SDK + Dart Pub
+      - name: Cache Flet + Dart Pub
+        continue-on-error: true
         uses: actions/cache@v5
         with:
           path: |
             ${{ env.PUB_CACHE }}
-            ~/flutter
-          key: ${{ runner.os }}-flutter-ios-${{ hashFiles('requirements.txt') }}
+            ~/.flet
+          key: ${{ runner.os }}-flet-ios-${{ hashFiles('requirements.txt') }}
           restore-keys: |
-            ${{ runner.os }}-flutter-ios-
+            ${{ runner.os }}-flet-ios-
 
       - name: Build IPA
         run: |

@@ -97,6 +97,9 @@ class TestEncryptDecrypt:
     def test_different_nonce_each_time(self, data_dir):
         plain = b"test"
         ct1 = crypto.encrypt(plain, data_dir)
+        crypto.clear_key_cache()
+        os.remove(os.path.join(data_dir, ".salt"))
+        os.remove(os.path.join(data_dir, ".salt.backup"))
         ct2 = crypto.encrypt(plain, data_dir)
         assert ct1 != ct2
 

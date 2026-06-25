@@ -1,6 +1,12 @@
-"""Device data model for Wake-on-LAN."""
+"""Device data model for Wake-on-LAN.
 
-from dataclasses import asdict, dataclass
+Schema migration notes:
+    v0.2–v0.3: ``ip`` field was used for subnet-directed broadcast.
+    v0.4:   ``ip`` deprecated — all packets use ``255.255.255.255``.
+            ``to_dict()`` no longer serialises ``ip``.
+"""
+
+from dataclasses import dataclass
 
 
 @dataclass
@@ -12,6 +18,10 @@ class Device:
         mac: MAC address in XX:XX:XX:XX:XX:XX format.
         port: UDP port (default 9).
 
+    .. deprecated::
+        ``ip`` is kept for backward compatibility with v0.2–v0.3 data
+        but is no longer serialised or used at runtime.
+
     """
 
     name: str
@@ -20,12 +30,12 @@ class Device:
     port: int = 9
 
     def to_dict(self) -> dict:
-        """Serialize to a JSON-compatible dictionary."""
-        return asdict(self)
+        """Serialize to a JSON-compatible dictionary (excludes deprecated ``ip``)."""
+        return {"name": self.name, "mac": self.mac, "port": self.port}
 
     @classmethod
     def from_dict(cls, data: dict) -> "Device":
-        """Deserialize from a dictionary created by `to_dict`."""
+        """Deserialize from a dictionary created by ``to_dict`` (or legacy format)."""
         return cls(
             name=data.get("name", ""),
             mac=data.get("mac", ""),
