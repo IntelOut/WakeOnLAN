@@ -1,5 +1,5 @@
 flet==0.85.3
-cryptography==48.0.1
+cryptography==50.0.2
 pytest==9.0.3
 pytest-asyncio==1.2.0
 pytest-cov==7.1.0
