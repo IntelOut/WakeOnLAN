@@ -98,18 +98,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-flet-
 
-      - name: Cache Android SDK extras
-        continue-on-error: true
-        uses: actions/cache@v6
-        with:
-          path: |
-            /usr/local/lib/android/sdk/build-tools
-            /usr/local/lib/android/sdk/platforms
-            /usr/local/lib/android/sdk/cmdline-tools
-          key: ${{ runner.os }}-android-sdk-${{ hashFiles('**/build.gradle*') }}
-          restore-keys: |
-            ${{ runner.os }}-android-sdk-
-
       - name: Build APK
         env:
           FLET_ANDROID_SIGNING_KEY_STORE: ${{ runner.temp }}/upload-keystore.jks
