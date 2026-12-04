@@ -6,7 +6,7 @@
 [![Test](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml)
 [![Build Android](https://github.com/IntelOut/WakeOnLAN/actions/workflows/release-android.yml/badge.svg)](https://github.com/IntelOut/WakeOnLAN/actions/workflows/release-android.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue?logo=python)](https://python.org)
-[![Flet](https://img.shields.io/badge/flet-%E2%89%A50.85.2-2ea44f)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/flet-%E2%89%A51.1.4-2ea44f)](https://flet.dev)
 
 ---
 
@@ -17,8 +17,8 @@
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt, PBKDF2 100k)
 - Lottie/Bodymovin анимации (WebView dotlottie-player + Flet-native fallback) для пустого списка, отправки, ошибок
 - Асинхронная загрузка списка устройств (PBKDF2 в thread executor, не блокирует UI)
-- Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window, file + client_storage)
-- Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet client_storage)
+- Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window, file + SharedPreferences)
+- Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet SharedPreferences)
 - Автоформатирование и debounced-валидация MAC-адреса
 - Редактирование и удаление сохранённых устройств (с диалогом подтверждения)
 - Долгое нажатие на карточке — копирование MAC в буфер обмена
@@ -48,8 +48,9 @@ wol_app/
   lottie.py               # Lottie/Bodymovin анимации (WebView dotlottie-player + Flet fallback)
   models.py               # Device dataclass (ip deprecated, port default 9)
   paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
+  preferences.py          # Синхронный адаптер над Flet SharedPreferences
   protocol.py             # MAC-валидация, normalize, magic packet, async отправка
-  ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + client_storage)
+  ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + SharedPreferences)
   security.py             # Rate-limiting дешифрования (файл + pluggable storage)
   storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
   strings.py              # EN + RU локализация с автоопределением и ручным переключателем
@@ -80,13 +81,15 @@ tests/
   test_crypto.py           # AES-256-GCM шифрование, salt, key derivation (17 тестов)
   test_hwid.py             # HWID кэширование, seed, платформенные mock-тесты
   test_integration.py      # Межслойные тесты (storage + protocol)
+  test_lottie.py           # LottieContainer: сборка и fallback для Flet 1.x
   test_paths.py            # Разрешение data_dir (env, создание, кэш)
+  test_preferences.py      # Адаптер SharedPreferences (кэш, load, store)
   test_property.py         # Property-based тесты (hypothesis: crypto, MAC, Device)
   test_protocol.py         # MAC-валидация, normalize, send_wol
   test_ratelimit.py        # Rate-limiting WOL-пакетов (7 тестов)
   test_storage.py          # Device model + encrypted I/O (включая rate-limiting)
   test_strings.py          # Локализация + _detect_locale (12 тестов)
-  test_ui.py               # WolApp controller (15 тестов с mocked Flet page)
+  test_ui.py               # WolApp controller (mocked Flet page)
   test_widgets.py          # Smoke-тесты виджетов
 ```
 
@@ -99,13 +102,13 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.5.0 \
+  --build-version 0.6.0 \
   --build-number 1 \
   --org com.intelout.wol
 
 # Windows desktop (exe)
 flet build windows --project-name WakeOnLAN \
-  --build-version 0.5.0 \
+  --build-version 0.6.0 \
   --build-number 1 \
   --company com.intelout.wol \
   --icon assets/icon.ico
@@ -121,8 +124,8 @@ APK появится в `build/apk/`, Windows exe в `build/windows/`.
 и создаёт GitHub Release.
 
 ```bash
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 ---
@@ -157,11 +160,11 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
 - **Rate-limiting дешифрования**: После 5 последовательных неудачных попыток
   дешифрования (например, из-за смены HWID) дальнейшие попытки блокируются
   на 60 секунд. Счётчик сохраняется на диск и опционально в Flet
-  `client_storage` (переживает переустановку приложения).
+  `SharedPreferences` (переживает переустановку приложения).
   Сохранение новых устройств также блокируется, чтобы
   предотвратить случайную потерю существующих данных.
 - **Rate-limiting отправки**: Не более 10 WOL-пакетов в минуту (rolling window).
-  Счётчик сохраняется на диск и в Flet client_storage.
+  Счётчик сохраняется на диск и в Flet SharedPreferences.
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast,
   адрес `255.255.255.255`), не передаются через интернет. Таймаут сокета 10s.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением

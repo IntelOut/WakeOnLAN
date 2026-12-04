@@ -170,7 +170,7 @@ _BUILTIN_LOTTIE = {
 }
 
 
-class LottieContainer(ft.UserControl):
+class LottieContainer(ft.Container):
     """An animated container using a WebView-based Lottie player.
 
     Falls back to Flet-native opacity/scale animations if WebView
@@ -196,7 +196,6 @@ class LottieContainer(ft.UserControl):
         autoplay: bool = True,
         loop: bool = True,
     ):
-        super().__init__()
         self._name = animation_name
         self._width = width
         self._height = height
@@ -205,6 +204,17 @@ class LottieContainer(ft.UserControl):
         self._native_fallback = False
         self._icon_widget: ft.Icon | None = None
         self._anim_running = False
+        super().__init__(width=width, height=height, alignment=ft.Alignment.CENTER)
+        self.content = self._build_content()
+
+    def _build_content(self):
+        """Build the animation widget — WebView Lottie or Flet-native fallback."""
+        if self._detect_webview():
+            view = self._build_lottie_view()
+            if view is not None:
+                return view
+        self._native_fallback = True
+        return self._build_fallback()
 
     def _detect_webview(self) -> bool:
         if LottieContainer._webview_available is not None:
@@ -215,13 +225,6 @@ class LottieContainer(ft.UserControl):
         except ImportError:
             LottieContainer._webview_available = False
             return False
-
-    def build(self):
-        """Build the animation widget — WebView Lottie or Flet-native fallback."""
-        if self._detect_webview():
-            return self._build_lottie_view()
-        self._native_fallback = True
-        return self._build_fallback()
 
     def _build_lottie_view(self):
         lottie_data = _LOTTIE_ASSETS.get(self._name) or _BUILTIN_LOTTIE.get(self._name)
@@ -247,18 +250,14 @@ class LottieContainer(ft.UserControl):
         try:
             webview_cls = getattr(ft, "WebView", None) or getattr(ft, "WebViewer", None)
             if webview_cls:
-                return ft.Container(
-                    content=webview_cls(
-                        html=html,
-                        width=self._width,
-                        height=self._height,
-                    ),
+                return webview_cls(
+                    html=html,
                     width=self._width,
                     height=self._height,
                 )
         except Exception as exc:
             logger.warning("WebView creation failed: %s, using fallback", exc)
-        return self._build_fallback()
+        return None
 
     def _build_fallback(self):
         icon_map = {"empty": ft.Icons.DEVICES_OTHER_OUTLINED, "sending": ft.Icons.POWER_SETTINGS_NEW, "error": ft.Icons.ERROR_OUTLINE}
@@ -269,13 +268,23 @@ class LottieContainer(ft.UserControl):
 
         self._icon_widget = ft.Icon(icon, size=self._height // 2, color=color)
         self._anim_running = False
+        return self._icon_widget
 
-        return ft.Container(
-            content=self._icon_widget,
-            width=self._width,
-            height=self._height,
-            alignment=ft.alignment.center,
-        )
+    def _is_mounted(self) -> bool:
+        if self._icon_widget is None:
+            return False
+        try:
+            return self._icon_widget.page is not None
+        except RuntimeError:
+            return False
+
+    def _refresh(self) -> None:
+        if self._icon_widget is None:
+            return
+        try:
+            self._icon_widget.update()
+        except RuntimeError:
+            pass
 
     async def play(self):
         """Start or restart the animation."""
@@ -291,12 +300,12 @@ class LottieContainer(ft.UserControl):
         self._anim_running = False
 
     async def _pulse_animation(self):
-        while self._anim_running and self._icon_widget and self._icon_widget.page:
+        while self._anim_running and self._is_mounted():
             for opacity in [0.4, 0.6, 0.8, 1.0, 0.8, 0.6, 0.4]:
                 if not self._anim_running:
                     break
                 self._icon_widget.opacity = opacity
-                await self.update_async()
+                self._refresh()
                 await asyncio.sleep(0.15)
             if not self._anim_running:
                 break
@@ -309,7 +318,7 @@ class LottieContainer(ft.UserControl):
             if not self._anim_running:
                 break
             self._icon_widget.margin = ft.Margin(dx, 0, -dx, 0)
-            await self.update_async()
+            self._refresh()
             await asyncio.sleep(0.05)
         self._icon_widget.margin = ft.Margin(0, 0, 0, 0)
-        await self.update_async()
+        self._refresh()

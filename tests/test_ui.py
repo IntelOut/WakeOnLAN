@@ -1,5 +1,5 @@
 """Unit tests for the WolApp UI controller with a mocked Flet page."""
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -176,14 +176,54 @@ class TestWolApp:
         page = _mock_page()
         app = WolApp(page)
         app._show_snack("hello")
-        assert len(page.overlay) == 1
+        page.show_dialog.assert_called_once()
+        assert app._snackbar is not None
 
     def test_show_snack_twice(self, patched_storage):
         page = _mock_page()
         app = WolApp(page)
         app._show_snack("first")
+        first = app._snackbar
         app._show_snack("second")
-        assert len(page.overlay) == 1
+        assert page.show_dialog.call_count == 2
+        assert first is not app._snackbar
+        assert first.open is False
+
+    @pytest.mark.asyncio
+    async def test_clipboard_copy(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._clipboard = AsyncMock()
+        await app._do_copy("AA:BB:CC:DD:EE:FF")
+        app._clipboard.set.assert_awaited_once_with("AA:BB:CC:DD:EE:FF")
+
+    @pytest.mark.asyncio
+    async def test_clipboard_errors_are_ignored(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._clipboard = AsyncMock()
+        app._clipboard.set.side_effect = RuntimeError("unsupported")
+        await app._do_copy("text")
+
+    def test_copy_to_clipboard_schedules_task(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._copy_to_clipboard("text")
+        page.run_task.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_haptic_feedback(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._haptic = AsyncMock()
+        await app._do_haptic()
+        app._haptic.vibrate.assert_awaited_once()
+
+    def test_haptic_feedback_schedules_task(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._haptic_feedback()
+        page.run_task.assert_called()
 
     def test_empty_state_visible(self, patched_storage):
         page = _mock_page()

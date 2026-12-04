@@ -8,6 +8,7 @@ import logging
 import os
 import time
 from collections import deque
+from collections.abc import MutableMapping
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ _WINDOW_SECONDS = 60
 _COUNTER_FILE = ".wol_send_counter"
 
 _send_history: dict[str, deque[float]] = {}
-_storage_backend: dict[str, object] | None = None
+_storage_backend: MutableMapping[str, object] | None = None
 
 
 def _counter_path(data_dir: str) -> str:
@@ -45,11 +46,11 @@ def _write_to_file(data_dir: str, timestamps: list[float]) -> None:
         logger.error("Failed to write WOL rate-limit file: %s", exc)
 
 
-def set_storage_backend(backend: dict[str, object] | None) -> None:
+def set_storage_backend(backend: MutableMapping[str, object] | None) -> None:
     """Override the persistent storage backend for WOL send history.
 
-    The UI layer can pass ``page.client_storage`` (a dict-like object)
-    so that the send history survives app reinstall / cache-clearing.
+    The UI layer can pass a dict-like ``SharedPreferences`` adapter so that
+    the send history survives app reinstall / cache-clearing.
 
     Pass ``None`` to restore file-based persistence.
     """
