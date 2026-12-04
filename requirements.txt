@@ -1,4 +1,4 @@
 flet==1.1.4
 # Pin cryptography to <41 to avoid Rust extension (pyo3) that links
 # to libpython3.12.so at runtime — not bundled in Android APK.
-cryptography>=35.0,<41
+cryptography>=50.0.0,<51
