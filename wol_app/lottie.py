@@ -31,7 +31,7 @@ class LottieContainer(ft.Container):
     Unknown names fall back to a help icon.
 
     Parameters
-    ***REMOVED******REMOVED******REMOVED***-
+    ----------
         animation_name: Animation identifier.
         width: Container width.
         height: Container height.
