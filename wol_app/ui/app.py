@@ -13,7 +13,8 @@ Layout (top to bottom):
 Features:
   - Async device list refresh (PBKDF2 in thread executor, non-blocking startup)
   - WOL send rate-limiting (10/60s via :mod:`wol_app.ratelimit`)
-  - Haptic/vibration feedback on send (platform-aware)
+  - Haptic feedback on send via :class:`flet.HapticFeedback`
+  - Clipboard copy via :class:`flet.Clipboard`
   - WOL rate-limit check before every send
 
 Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
@@ -60,6 +61,8 @@ class WolApp:
         self._snackbar: ft.SnackBar | None = None
         self._crash_log = crash_log
         self._mac_debounce_task: asyncio.Task | None = None
+        self._clipboard = ft.Clipboard()
+        self._haptic = ft.HapticFeedback()
         self._build_ui()
         if crash_log:
             self._show_crash_badge(crash_log)
@@ -166,22 +169,37 @@ class WolApp:
         self.page.run_task(self._refresh_async)
         self._show_snack(self.s["data_reset"])
 
+    async def _do_copy(self, text: str):
+        """Write text to the system clipboard, ignoring unsupported platforms."""
+        try:
+            await self._clipboard.set(text)
+        except Exception as exc:
+            logger.warning("Clipboard unavailable: %s", exc)
+
     def _copy_to_clipboard(self, text: str):
         """Copy text to the system clipboard."""
-        if hasattr(self.page, "set_clipboard"):
-            self.page.set_clipboard(text)
+        try:
+            self.page.run_task(self._do_copy, text)
+        except Exception as exc:
+            logger.warning("Failed to schedule clipboard copy: %s", exc)
         self._show_snack(self.s["copied"])
+
+    async def _do_haptic(self):
+        """Trigger a short vibration, ignoring unsupported platforms."""
+        try:
+            await self._haptic.vibrate()
+        except Exception as exc:
+            logger.debug("Haptic feedback unavailable: %s", exc)
 
     def _haptic_feedback(self):
         """Trigger haptic/vibration feedback if the platform supports it.
 
-        Falls back silently on platforms without vibration API.
+        Falls back silently on platforms without a vibration API.
         """
         try:
-            if hasattr(self.page, "window") and hasattr(self.page.window, "vibrate"):
-                self.page.window.vibrate(duration=50)
-        except Exception:
-            pass
+            self.page.run_task(self._do_haptic)
+        except Exception as exc:
+            logger.debug("Failed to schedule haptic feedback: %s", exc)
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
@@ -241,7 +259,7 @@ class WolApp:
                 alignment=ft.MainAxisAlignment.CENTER,
                 expand=True,
             ),
-            alignment=ft.alignment.Alignment.CENTER,
+            alignment=ft.Alignment.CENTER,
             expand=True,
         )
         self._device_list.content = self.empty
@@ -312,7 +330,7 @@ class WolApp:
                                     alignment=ft.MainAxisAlignment.CENTER,
                                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                                 ),
-                                alignment=ft.alignment.Alignment.CENTER,
+                                alignment=ft.Alignment.CENTER,
                                 expand=True,
                                 visible=False,
                             ),
@@ -387,17 +405,20 @@ class WolApp:
         self._mac_debounce_task = asyncio.create_task(self._debounced_mac_format())
 
     def _close_snackbar(self):
-        """Close the current snackbar by removing it from overlay."""
-        if self._snackbar:
-            self._snackbar.open = False
-            self._snackbar.visible = False
-            try:
-                if self._snackbar in self.page.overlay:
-                    self.page.overlay.remove(self._snackbar)
-            except (AttributeError, ValueError):
-                pass
-            self._snackbar = None
-            self.page.update()
+        """Close the current snackbar and remove it from the dialog stack."""
+        if not self._snackbar:
+            return
+        snack = self._snackbar
+        self._snackbar = None
+        snack.open = False
+        try:
+            dialogs = getattr(getattr(self.page, "_dialogs", None), "controls", None)
+            if dialogs and dialogs[-1] is snack:
+                self.page.pop_dialog()
+            else:
+                snack.update()
+        except Exception:
+            pass
 
     def _show_snack(self, msg: str, error: bool = False):
         """Show a floating snackbar, replacing any existing one."""
@@ -406,11 +427,9 @@ class WolApp:
             content=ft.Text(msg, size=14),
             bgcolor=ft.Colors.RED_ACCENT_700 if error else None,
             duration=4000,
-            open=True,
             behavior=ft.SnackBarBehavior.FLOATING,
         )
-        self.page.overlay.append(self._snackbar)
-        self.page.update()
+        self.page.show_dialog(self._snackbar)
 
     async def _flash_button(self, btn: ft.FilledButton):
         """Briefly change button overlay to indicate press feedback."""

@@ -8,12 +8,13 @@ attempts.
 
 By default the counter is persisted to a file in the data directory.
 The UI layer may override the storage backend with Flet's
-``client_storage`` via :func:`set_storage_backend`.
+``SharedPreferences`` via :func:`set_storage_backend`.
 """
 
 import logging
 import os
 import time
+from collections.abc import MutableMapping
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ _LOCKOUT_SECONDS = 60
 _COUNTER_FILE = ".decrypt_counter"
 
 _cache: dict[str, tuple[int, float, bool]] = {}
-_storage_backend: dict[str, object] | None = None
+_storage_backend: MutableMapping[str, object] | None = None
 
 
 def _counter_path(data_dir: str) -> str:
@@ -78,12 +79,11 @@ def _write_counter(data_dir: str, count: int, ts: float) -> None:
     _write_to_file(data_dir, count, ts)
 
 
-def set_storage_backend(backend: dict[str, object] | None) -> None:
+def set_storage_backend(backend: MutableMapping[str, object] | None) -> None:
     """Override the persistent storage backend.
 
-    The UI layer can pass ``page.client_storage`` (a dict-like object
-    whose values are rooted at the app namespace) so that the counter
-    survives app reinstall / cache-clearing.
+    The UI layer can pass a dict-like ``SharedPreferences`` adapter so that
+    the counter survives app reinstall / cache-clearing.
 
     Pass ``None`` to restore file-based persistence.
     """
