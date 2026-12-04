@@ -44,13 +44,14 @@ jobs:
       - name: Resolve version and build number
         id: vars
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
+          if [ "${{ github.event_name }}" = "push" ]; then
             TAG="${{ github.ref_name }}"
-            echo "version=${TAG%%-*}" >> $GITHUB_OUTPUT
-            echo "build_number=${{ github.run_number }}" >> $GITHUB_OUTPUT
+            VER="${TAG%%-*}"
+            echo "version=${VER#v}" >> "$GITHUB_OUTPUT"
+            echo "build_number=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=${{ inputs.version }}" >> $GITHUB_OUTPUT
-            echo "build_number=${{ inputs.build_number }}" >> $GITHUB_OUTPUT
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "build_number=${{ inputs.build_number }}" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-python@v7
