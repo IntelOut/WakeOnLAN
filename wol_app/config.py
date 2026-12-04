@@ -25,7 +25,7 @@ try:
     VERSION = data["project"]["version"]
 except (FileNotFoundError, PermissionError, tomllib.TOMLDecodeError) as exc:
     logger.warning("Failed to read version from pyproject.toml: %s", exc)
-    VERSION = "0.7.0"
+    VERSION = "0.7.1"
 except Exception as exc:
     logger.exception("Unexpected error reading version: %s", exc)
-    VERSION = "0.7.0"
+    VERSION = "0.7.1"
