@@ -72,7 +72,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
-            libgtk-3-dev libblkid-dev liblzma-dev
+            libgtk-3-dev libblkid-dev liblzma-dev \
+            xvfb mesa-utils libegl1-mesa-dev
 
       - name: Cache Gradle
         continue-on-error: true
@@ -113,7 +114,7 @@ jobs:
           FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           FLET_ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flet build aab --yes \
+          xvfb-run -a flet build aab --yes \
             --build-version ${{ steps.vars.outputs.version }} \
             --build-number ${{ steps.vars.outputs.build_number }} \
             --org com.intelout.wol \

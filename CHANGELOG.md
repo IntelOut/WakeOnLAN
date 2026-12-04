@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - `LottieContainer` больше не использует WebView и внешний CDN: только Flet-native анимации
-- `cryptography` зафиксирован на `51.0.1`
+- `cryptography` зафиксирован на `43.0.1`: у 50.x/51.x нет Android wheel на `pypi.flet.dev`, а 43.0.1 поставляется с cp37-abi3 Android-колёсами
 - Android-конфигурация: `targetSdkVersion=36`, `allowBackup=false`, разрешение `VIBRATE`
 - Подзаголовок приложения сокращён до «Just another WOL utility»
 - GitHub Issues убран из политики конфиденциальности как канал поддержки
