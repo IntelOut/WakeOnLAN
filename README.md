@@ -53,6 +53,7 @@ wol_app/
   ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + SharedPreferences)
   security.py             # Rate-limiting дешифрования (файл + pluggable storage)
   storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
+  storage_keys.py         # Общие ключи rate-limit хранилища
   strings.py              # EN + RU локализация с автоопределением и ручным переключателем
   py.typed                # PEP 561 маркер типов
   ui/
@@ -98,20 +99,19 @@ tests/
 ## Сборка
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt "flet-cli==1.1.4"
 
 # Android APK
-flet build apk --project-name WakeOnLAN \
+flet build apk --project WakeOnLAN \
   --build-version 0.6.0 \
   --build-number 1 \
   --org com.intelout.wol
 
 # Windows desktop (exe)
-flet build windows --project-name WakeOnLAN \
+flet build windows --project WakeOnLAN \
   --build-version 0.6.0 \
   --build-number 1 \
-  --company com.intelout.wol \
-  --icon assets/icon.ico
+  --company com.intelout.wol
 ```
 
 APK появится в `build/apk/`, Windows exe в `build/windows/`.

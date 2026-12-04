@@ -33,7 +33,7 @@ jobs:
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt "flet-cli==1.1.4"
 
       - name: Set up Java
         uses: actions/setup-java@v6

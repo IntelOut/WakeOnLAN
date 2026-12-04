@@ -16,6 +16,8 @@ import os
 import time
 from collections.abc import MutableMapping
 
+from wol_app.storage_keys import DECRYPT_COUNTER_KEY
+
 logger = logging.getLogger(__name__)
 
 _MAX_CONSECUTIVE_FAILURES = 5
@@ -59,7 +61,7 @@ def _read_counter(data_dir: str) -> tuple[int, float]:
     """Read the counter from storage backend or file."""
     if _storage_backend is not None:
         try:
-            raw = _storage_backend.get("wol_decrypt_counter")
+            raw = _storage_backend.get(DECRYPT_COUNTER_KEY)
             if isinstance(raw, str):
                 parts = raw.split(",")
                 return int(parts[0]), float(parts[1])
@@ -73,7 +75,7 @@ def _write_counter(data_dir: str, count: int, ts: float) -> None:
     value = f"{count},{ts}"
     if _storage_backend is not None:
         try:
-            _storage_backend["wol_decrypt_counter"] = value
+            _storage_backend[DECRYPT_COUNTER_KEY] = value
         except (KeyError, TypeError) as exc:
             logger.warning("Failed to write to storage backend: %s", exc)
     _write_to_file(data_dir, count, ts)

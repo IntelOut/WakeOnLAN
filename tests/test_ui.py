@@ -225,6 +225,29 @@ class TestWolApp:
         app._haptic_feedback()
         page.run_task.assert_called()
 
+    def test_close_dialog_pops_top_dialog(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        dlg = MagicMock()
+        dlg.open = True
+        page._dialogs.controls = [dlg]
+        app._close_dialog(dlg)
+        page.pop_dialog.assert_called_once()
+        dlg.update.assert_not_called()
+
+    def test_close_dialog_updates_when_not_top(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        dlg = MagicMock()
+        dlg.open = True
+        top = MagicMock()
+        top.open = True
+        page._dialogs.controls = [dlg, top]
+        app._close_dialog(dlg)
+        page.pop_dialog.assert_not_called()
+        assert dlg.open is False
+        dlg.update.assert_called_once()
+
     def test_empty_state_visible(self, patched_storage):
         page = _mock_page()
         app = WolApp(page)
