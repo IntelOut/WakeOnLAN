@@ -1,4 +1,4 @@
 flet==1.1.4
-# Pin cryptography to <41 to avoid Rust extension (pyo3) that links
-# to libpython3.12.so at runtime — not bundled in Android APK.
-cryptography>=35.0,<41
+# pycryptodome has Android wheels on flet's index; cryptography v41+ uses Rust
+# pyo3 extensions that link to libpython3.12.so at runtime (not in APK).
+pycryptodome>=3.21,<5

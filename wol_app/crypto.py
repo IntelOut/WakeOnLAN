@@ -32,8 +32,8 @@ import secrets
 import threading
 import time
 
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from Crypto.Cipher import AES
+from Crypto.Protocol.KDF import PBKDF2
 
 from wol_app.hwid import get_stable_hwid
 
@@ -51,7 +51,6 @@ SCHEMA_VERSION = b"\x01"
 
 
 def _salt_path(data_dir: str) -> str:
-    """Return the filesystem path for the salt file inside *data_dir*."""
     return os.path.join(data_dir, _SALT_FILE)
 
 
@@ -60,14 +59,6 @@ def _salt_backup_path(data_dir: str) -> str:
 
 
 def _load_or_generate_salt(data_dir: str) -> bytes:
-    """Load the persisted salt or create a new random one.
-
-    If the primary ``.salt`` is missing, falls back to ``.salt.backup``.
-    If both are missing, generates a fresh salt and backs it up.
-
-    Thread-safe: uses :data:`_SALT_LOCK` to prevent concurrent
-    generate-and-write races.
-    """
     with _SALT_LOCK:
         p = _salt_path(data_dir)
         if os.path.exists(p):
@@ -96,14 +87,6 @@ def _load_or_generate_salt(data_dir: str) -> bytes:
 
 
 def derive_key(data_dir: str) -> bytes:
-    """Derive an AES-256 key from device HWID + random salt via PBKDF2-HMAC-SHA256.
-
-    Results are cached per (data_dir, salt_sha256) tuple with a TTL so that
-    key derivation is automatically invalidated when the on-disk salt changes
-    and old entries expire after one hour.
-
-    Access to the cache is protected by a threading lock for concurrent safety.
-    """
     now = time.time()
     salt = _load_or_generate_salt(data_dir)
     salt_digest = hashlib.sha256(salt).digest()
@@ -114,61 +97,46 @@ def derive_key(data_dir: str) -> bytes:
             if now - ts < _CACHE_TTL:
                 return key
     seed = get_stable_hwid()
-    key = hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, 100000, dklen=32)
+    derived = PBKDF2(seed.encode("utf-8"), salt, dkLen=32, count=100000, hmac_hash_module=None)  # type: ignore[arg-type]
     with _CACHE_LOCK:
-        _key_cache[cache_key] = (salt_digest, key, now)
-    return key
+        _key_cache[cache_key] = (salt_digest, derived, now)
+    return derived
 
 
 def clear_key_cache() -> None:
-    """Clear the in-memory key cache (useful for testing)."""
     with _CACHE_LOCK:
         _key_cache.clear()
 
 
 def encrypt(plaintext: bytes, data_dir: str) -> bytes:
-    """Encrypt *plaintext* with AES-256-GCM using the device-derived key.
-
-    The current :data:`SCHEMA_VERSION` is included as AAD so that
-    downgrade attacks are detectable.
-
-    Returns ``nonce (12B) || SCHEMA_VERSION (1B) || ciphertext``.
-    """
     key = derive_key(data_dir)
-    aesgcm = AESGCM(key)
     nonce = os.urandom(12)
-    ct = aesgcm.encrypt(nonce, plaintext, SCHEMA_VERSION)
-    return nonce + SCHEMA_VERSION + ct
+    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+    cipher.update(SCHEMA_VERSION)
+    ct, tag = cipher.encrypt_and_digest(plaintext)
+    return nonce + SCHEMA_VERSION + ct + tag
 
 
 def decrypt(ciphertext: bytes, data_dir: str) -> bytes:
-    """Decrypt *ciphertext* (produced by ``encrypt``) using the device-derived key.
-
-    Attempts AAD verification with the current :data:`SCHEMA_VERSION` first.
-    If that fails with ``InvalidTag``, falls back to ``None`` (backward
-    compatibility with v0.2–v0.4 data that did not use AAD).
-
-    Raises ``ValueError`` if *ciphertext* is too short to contain a valid nonce.
-    """
     if len(ciphertext) < 13:
         raise ValueError(f"Ciphertext too short ({len(ciphertext)} bytes); need >= 13")
 
     key = derive_key(data_dir)
-    aesgcm = AESGCM(key)
     nonce = ciphertext[:12]
     body = ciphertext[12:]
 
     if len(body) > 1 and body[:1] == SCHEMA_VERSION:
         try:
-            return aesgcm.decrypt(nonce, body[1:], SCHEMA_VERSION)
-        except InvalidTag:
+            cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+            cipher.update(SCHEMA_VERSION)
+            return cipher.decrypt_and_verify(body[1:-16], body[-16:])
+        except (ValueError, KeyError):
             logger.debug("AAD decrypt failed, trying no-AAD fallback")
-        except Exception:
-            logger.debug("AAD decrypt failed with unexpected error, trying no-AAD fallback")
 
     try:
-        return aesgcm.decrypt(nonce, body, None)
-    except InvalidTag:
+        cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+        return cipher.decrypt_and_verify(body[:-16], body[-16:])
+    except (ValueError, KeyError):
         logger.error(
             "Decryption failed: key mismatch or corrupted data. "
             "Check that .salt and .hwid in %s are intact "

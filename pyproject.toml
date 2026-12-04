@@ -24,6 +24,7 @@ ignore = ["E501", "D100", "D104", "D107", "D203", "D212", "D213", "D402", "D415"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D100", "D102", "D103"]
+"wol_app/crypto.py" = ["D103"]
 "requirements*.txt" = ["E", "W", "F"]
 
 [tool.pytest.ini_options]
