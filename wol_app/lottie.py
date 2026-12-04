@@ -1,192 +1,44 @@
-"""Animated UI components using Flet's built-in animation capabilities.
+"""Native animated UI components.
 
-Provides a :class:`LottieContainer` that wraps a WebView-based dotlottie-player
-for real Lottie/Bodymovin animations, with a Flet-native fallback using
-opacity/scale transitions when WebView is unavailable.
-
-Usage::
-
-    anim = LottieContainer("empty", width=200, height=200)
-    page.add(anim)
-
-Supported animations: ``empty``, ``sending``, ``error``.
+The :class:`LottieContainer` keeps the original public API but renders only
+Flet-native opacity/scale effects.  It never loads remote scripts or a WebView,
+so the app makes no third-party network requests for animations.
 """
 
 import asyncio
 import logging
-from typing import ClassVar
 
 import flet as ft
 
 logger = logging.getLogger(__name__)
 
-_LOTTIE_ASSETS: dict[str, str] = {}
+_ANIMATIONS: dict[str, str] = {}
 
 
 def register_animation(name: str, lottie_json: str) -> None:
-    """Register a named Lottie JSON string so it can be loaded by name."""
-    _LOTTIE_ASSETS[name] = lottie_json
+    """Register a named animation for API compatibility.
 
-
-_BUILTIN_LOTTIE = {
-    "empty": {
-        "v": "5.5.7",
-        "fr": 30,
-        "ip": 0,
-        "op": 90,
-        "layers": [
-            {
-                "ddd": 0,
-                "ind": 1,
-                "ty": 4,
-                "nm": "Pulse Circle",
-                "sr": 1,
-                "ks": {
-                    "o": {"a": 1, "k": [{"t": 0, "v": [0.3]}, {"t": 45, "v": [0.8]}, {"t": 90, "v": [0.3]}]},
-                    "p": {"a": 0, "k": [100, 100, 0]},
-                    "s": {"a": 1, "k": [{"t": 0, "v": [80, 80, 100]}, {"t": 45, "v": [100, 100, 100]}, {"t": 90, "v": [80, 80, 100]}]},
-                    "r": {"a": 0, "k": 0},
-                },
-                "shapes": [
-                    {
-                        "ty": "el",
-                        "p": {"a": 0, "k": [0, 0]},
-                        "s": {"a": 0, "k": [100, 100]},
-                    },
-                    {
-                        "ty": "fl",
-                        "c": {"a": 0, "k": [0.4, 0.4, 0.9, 1]},
-                        "o": {"a": 0, "k": 100},
-                    },
-                ],
-            }
-        ],
-        "w": 200,
-        "h": 200,
-    },
-    "sending": {
-        "v": "5.5.7",
-        "fr": 30,
-        "ip": 0,
-        "op": 60,
-        "layers": [
-            {
-                "ddd": 0,
-                "ind": 1,
-                "ty": 4,
-                "nm": "Spinner",
-                "sr": 1,
-                "ks": {
-                    "o": {"a": 0, "k": [100]},
-                    "p": {"a": 0, "k": [100, 100, 0]},
-                    "s": {"a": 0, "k": [100, 100, 100]},
-                    "r": {"a": 1, "k": [{"t": 0, "v": [0]}, {"t": 60, "v": [360]}]},
-                },
-                "shapes": [
-                    {
-                        "ty": "el",
-                        "p": {"a": 0, "k": [0, 0]},
-                        "s": {"a": 0, "k": [80, 80]},
-                        "hd": 1,
-                    },
-                    {
-                        "ty": "tm",
-                        "s": {"a": 1, "k": [{"t": 0, "v": [0]}, {"t": 30, "v": [75]}, {"t": 60, "v": [0]}]},
-                        "e": {"a": 0, "k": [100]},
-                        "o": {"a": 0, "k": [0]},
-                    },
-                    {
-                        "ty": "st",
-                        "c": {"a": 0, "k": [0.4, 0.7, 0.4, 1]},
-                        "w": {"a": 0, "k": [8]},
-                        "o": {"a": 0, "k": [100]},
-                        "lc": 2,
-                    },
-                ],
-            }
-        ],
-        "w": 200,
-        "h": 200,
-    },
-    "error": {
-        "v": "5.5.7",
-        "fr": 30,
-        "ip": 0,
-        "op": 40,
-        "layers": [
-            {
-                "ddd": 0,
-                "ind": 1,
-                "ty": 4,
-                "nm": "Shake X",
-                "sr": 1,
-                "ks": {
-                    "o": {"a": 0, "k": [100]},
-                    "p": {"a": 1, "k": [
-                        {"t": 0, "v": [100, 100, 0]},
-                        {"t": 5, "v": [90, 100, 0]},
-                        {"t": 10, "v": [110, 100, 0]},
-                        {"t": 15, "v": [95, 100, 0]},
-                        {"t": 20, "v": [105, 100, 0]},
-                        {"t": 25, "v": [98, 100, 0]},
-                        {"t": 30, "v": [102, 100, 0]},
-                        {"t": 35, "v": [100, 100, 0]},
-                    ]},
-                    "s": {"a": 0, "k": [100, 100, 100]},
-                    "r": {"a": 0, "k": 0},
-                },
-                "shapes": [
-                    {
-                        "ty": "el",
-                        "p": {"a": 0, "k": [0, 0]},
-                        "s": {"a": 0, "k": [120, 120]},
-                    },
-                    {
-                        "ty": "fl",
-                        "c": {"a": 0, "k": [0.9, 0.2, 0.2, 1]},
-                        "o": {"a": 0, "k": [100]},
-                    },
-                    {
-                        "ty": "sr",
-                        "p": {"a": 0, "k": [0, 0]},
-                        "s": {"a": 0, "k": [80, 80]},
-                        "r": {"a": 0, "k": 0},
-                        "pt": 3,
-                        "ir": {"a": 0, "k": [10]},
-                        "is": {"a": 0, "k": [0]},
-                        "os": {"a": 0, "k": [30]},
-                    },
-                    {
-                        "ty": "fl",
-                        "c": {"a": 0, "k": [0.9, 0.2, 0.2, 0]},
-                        "o": {"a": 0, "k": [50]},
-                    },
-                ],
-            }
-        ],
-        "w": 200,
-        "h": 200,
-    },
-}
+    The native fallback does not render Lottie JSON; the argument is accepted
+    so existing callers keep working.
+    """
+    _ANIMATIONS[name] = lottie_json
 
 
 class LottieContainer(ft.Container):
-    """An animated container using a WebView-based Lottie player.
+    """An animated container with Flet-native effects.
 
-    Falls back to Flet-native opacity/scale animations if WebView
-    is not available (e.g., on desktop).
+    Supported animation names are ``empty``, ``sending`` and ``error``.
+    Unknown names fall back to a help icon.
 
     Parameters
     ----------
-        animation_name: One of ``empty``, ``sending``, ``error``.
+        animation_name: Animation identifier.
         width: Container width.
         height: Container height.
         autoplay: Whether to start playing immediately (default True).
         loop: Whether to loop the animation (default True).
 
     """
-
-    _webview_available: ClassVar[bool | None] = None
 
     def __init__(
         self,
@@ -201,67 +53,27 @@ class LottieContainer(ft.Container):
         self._height = height
         self._autoplay = autoplay
         self._loop = loop
-        self._native_fallback = False
+        self._native_fallback = True
         self._icon_widget: ft.Icon | None = None
         self._anim_running = False
         super().__init__(width=width, height=height, alignment=ft.Alignment.CENTER)
         self.content = self._build_content()
 
     def _build_content(self):
-        """Build the animation widget — WebView Lottie or Flet-native fallback."""
-        if self._detect_webview():
-            view = self._build_lottie_view()
-            if view is not None:
-                return view
-        self._native_fallback = True
+        """Build the Flet-native animation widget."""
         return self._build_fallback()
 
-    def _detect_webview(self) -> bool:
-        if LottieContainer._webview_available is not None:
-            return LottieContainer._webview_available
-        try:
-            LottieContainer._webview_available = hasattr(ft, "WebView") or hasattr(ft, "WebViewer")
-            return LottieContainer._webview_available
-        except ImportError:
-            LottieContainer._webview_available = False
-            return False
-
-    def _build_lottie_view(self):
-        lottie_data = _LOTTIE_ASSETS.get(self._name) or _BUILTIN_LOTTIE.get(self._name)
-        if lottie_data is None:
-            logger.warning("Unknown Lottie animation: %s, using fallback", self._name)
-            return self._build_fallback()
-        import json
-        lottie_json = json.dumps(lottie_data) if isinstance(lottie_data, dict) else lottie_data
-        autoplay = "true" if self._autoplay else "false"
-        loop = "true" if self._loop else "false"
-        html = (
-            "<!DOCTYPE html><html><head>"
-            '<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>'
-            "<style>body{margin:0;overflow:hidden;background:transparent;}"
-            "#anim{width:100%;height:100%}</style></head>"
-            "<body><div id='anim'></div><script>"
-            f"lottie.loadAnimation({{"
-            f"container:document.getElementById('anim'),"
-            f"renderer:'svg',loop:{loop},autoplay:{autoplay},"
-            f"animationData:{lottie_json}}});"
-            "</script></body></html>"
-        )
-        try:
-            webview_cls = getattr(ft, "WebView", None) or getattr(ft, "WebViewer", None)
-            if webview_cls:
-                return webview_cls(
-                    html=html,
-                    width=self._width,
-                    height=self._height,
-                )
-        except Exception as exc:
-            logger.warning("WebView creation failed: %s, using fallback", exc)
-        return None
-
     def _build_fallback(self):
-        icon_map = {"empty": ft.Icons.DEVICES_OTHER_OUTLINED, "sending": ft.Icons.POWER_SETTINGS_NEW, "error": ft.Icons.ERROR_OUTLINE}
-        color_map = {"empty": ft.Colors.GREY_400, "sending": ft.Colors.INDIGO_ACCENT_200, "error": ft.Colors.RED_ACCENT_400}
+        icon_map = {
+            "empty": ft.Icons.DEVICES_OTHER_OUTLINED,
+            "sending": ft.Icons.POWER_SETTINGS_NEW,
+            "error": ft.Icons.ERROR_OUTLINE,
+        }
+        color_map = {
+            "empty": ft.Colors.GREY_400,
+            "sending": ft.Colors.INDIGO_ACCENT_200,
+            "error": ft.Colors.RED_ACCENT_400,
+        }
 
         icon = icon_map.get(self._name, ft.Icons.HELP_OUTLINE)
         color = color_map.get(self._name, ft.Colors.GREY_400)

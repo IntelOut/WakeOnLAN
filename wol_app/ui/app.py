@@ -26,6 +26,7 @@ import logging
 import flet as ft
 
 from wol_app import VERSION
+from wol_app.config import PRIVACY_POLICY_URL
 from wol_app.models import Device
 from wol_app.protocol import normalize_mac, send_wol, validate_mac
 from wol_app.storage import load_devices, save_devices
@@ -63,6 +64,7 @@ class WolApp:
         self._mac_debounce_task: asyncio.Task | None = None
         self._clipboard = ft.Clipboard()
         self._haptic = ft.HapticFeedback()
+        self._url_launcher = ft.UrlLauncher()
         self._build_ui()
         if crash_log:
             self._show_crash_badge(crash_log)
@@ -165,14 +167,15 @@ class WolApp:
         self.page.update()
 
     def _do_reset_data(self, dlg):
-        """Clear saved device data and refresh."""
+        """Clear all app data and refresh."""
         self._close_dialog(dlg)
         try:
-            from wol_app.storage import clear_data
-            clear_data()
+            from wol_app.storage import clear_all_data
+            clear_all_data()
         except PermissionError as exc:
             self._show_snack(f"{self.s['save_failed']}: {exc}", True)
             return
+        self._crash_log = None
         self.page.run_task(self._refresh_async)
         self._show_snack(self.s["data_reset"])
 
@@ -190,6 +193,20 @@ class WolApp:
         except Exception as exc:
             logger.warning("Failed to schedule clipboard copy: %s", exc)
         self._show_snack(self.s["copied"])
+
+    async def _do_open_privacy_policy(self):
+        """Open the hosted privacy policy in the platform browser."""
+        try:
+            await self._url_launcher.launch_url(PRIVACY_POLICY_URL)
+        except Exception as exc:
+            logger.warning("Failed to open privacy policy: %s", exc)
+
+    def _open_privacy_policy(self, e):
+        """Schedule opening the privacy policy without blocking the UI."""
+        try:
+            self.page.run_task(self._do_open_privacy_policy)
+        except Exception as exc:
+            logger.warning("Failed to schedule privacy policy launch: %s", exc)
 
     async def _do_haptic(self):
         """Trigger a short vibration, ignoring unsupported platforms."""
@@ -277,6 +294,12 @@ class WolApp:
             on_click=self._on_locale_toggle,
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4, vertical=0)),
         )
+        self._privacy_icon_btn = ft.IconButton(
+            icon=ft.Icons.PRIVACY_TIP,
+            tooltip=self.s["privacy"],
+            on_click=self._open_privacy_policy,
+            icon_size=20,
+        )
         self._theme_icon_btn = ft.IconButton(
             icon=ft.Icons.LIGHT_MODE,
             tooltip=self.s["toggle_theme"],
@@ -311,7 +334,10 @@ class WolApp:
                                     _subtitle_text,
                                     _version_text,
                                 ], spacing=0, expand=True),
-                                ft.Row([self._locale_btn, self._theme_icon_btn], spacing=0),
+                                ft.Row(
+                                    [self._privacy_icon_btn, self._locale_btn, self._theme_icon_btn],
+                                    spacing=0,
+                                ),
                             ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                             ft.Divider(height=12),
                             _save_device_header,
@@ -388,6 +414,7 @@ class WolApp:
         self._save_device_header.value = self.s["save_device"]
         self._empty_text.value = self.s["no_devices"]
         self._theme_icon_btn.tooltip = self.s["toggle_theme"]
+        self._privacy_icon_btn.tooltip = self.s["privacy"]
 
     async def _debounced_mac_format(self):
         """Debounced MAC validation: wait 100ms then update error state."""

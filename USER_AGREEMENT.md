@@ -1,7 +1,7 @@
-# User Agreement / Пользовательское соглашение
-
-The full License Agreement is located in the [LICENSE](LICENSE) file.
+# Пользовательское соглашение / User Agreement
 
 Полный текст Лицензионного соглашения находится в файле [LICENSE](LICENSE).
 
-**Last updated / Обновлено: 21 июня 2026 г.**
+The full License Agreement is located in the [LICENSE](LICENSE) file.
+
+**Обновлено / Last updated: 21 июня 2026 г.**

@@ -6,6 +6,12 @@ __pycache__/
 # C extensions
 *.so
 
+# Android signing material — never commit
+*.jks
+*.keystore
+*.p12
+upload-keystore.jks
+
 # Distribution / packaging
 .Python
 build/

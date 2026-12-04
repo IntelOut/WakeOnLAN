@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from wol_app.config import PRIVACY_POLICY_URL
 from wol_app.models import Device
 from wol_app.storage import load_devices, save_devices
 from wol_app.ui import WolApp
@@ -224,6 +225,29 @@ class TestWolApp:
         app = WolApp(page)
         app._haptic_feedback()
         page.run_task.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_open_privacy_policy_uses_url(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        app._url_launcher = AsyncMock()
+        await app._do_open_privacy_policy()
+        app._url_launcher.launch_url.assert_awaited_once_with(PRIVACY_POLICY_URL)
+
+    def test_privacy_policy_schedules_task(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        page.run_task.reset_mock()
+        app._open_privacy_policy(None)
+        page.run_task.assert_called_once()
+
+    def test_reset_data_calls_clear_all_data(self, patched_storage):
+        page = _mock_page()
+        app = WolApp(page)
+        dlg = MagicMock()
+        with patch("wol_app.storage.clear_all_data") as clear:
+            app._do_reset_data(dlg)
+        clear.assert_called_once()
 
     def test_close_dialog_pops_top_dialog(self, patched_storage):
         page = _mock_page()

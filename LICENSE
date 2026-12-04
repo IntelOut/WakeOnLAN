@@ -1,87 +1,6 @@
-# License Agreement / Лицензионное соглашение
+# Лицензионное соглашение / License Agreement
 
-**Last updated / Обновлено: 21 июня 2026 г.**
-
----
-
-## English
-
-### 1. Parties
-
-1.1. This License Agreement (the "Agreement") is entered into between:
-
-- **IntelOut** (the "Licensor") — https://github.com/IntelOut
-- An individual or legal entity (the "User") who installs, downloads, or uses the **WakeOnLAN** mobile application (the "App") in any manner.
-
-1.2. The Agreement is a public offer under Article 437 of the Civil Code of the Russian Federation. Installation or use of the App constitutes full and unconditional acceptance of the Agreement.
-
-1.3. The App's **source code** is distributed under the terms of the **GNU General Public License v3.0 (GPL v3)**. The source code and license text are available at: https://github.com/IntelOut/WakeOnLAN. The rights to use the source code are governed exclusively by GPL v3.
-
-### 2. Subject of the Agreement
-
-2.1. The Licensor grants the User a **non-exclusive, non-transferable, royalty-free license** to use the App on the territory of all countries worldwide, for the entire duration of the copyright, in accordance with its functional purpose.
-
-2.2. The App is provided **"AS IS"**. The Licensor does not guarantee uninterrupted or error-free operation, nor fitness for any particular purpose.
-
-2.3. The functional purpose of the App is sending Wake-on-LAN (WOL) magic packets via UDP broadcast on a local network.
-
-### 3. Rights and Restrictions
-
-3.1. The User has the right to:
-- Install and use the App on any number of Android devices;
-- Use the App's functionality in accordance with its purpose;
-- Study, modify, and distribute the App's source code under the terms of GPL v3.
-
-3.2. The User is prohibited from:
-- Using the App to gain unauthorized access to third-party devices or networks;
-- Using the App in violation of applicable law;
-- Removing or altering copyright notices, trademarks, or other legal notices;
-- Distributing modified versions of the App without complying with GPL v3 requirements.
-
-### 4. Disclaimer of Warranty
-
-4.1. **The App is provided "AS IS" without any warranties, express or implied.** The Licensor disclaims all warranties, including but not limited to: merchantability, fitness for a particular purpose, non-infringement, and error-free operation.
-
-4.2. The User acknowledges that Wake-on-LAN technology depends on:
-- Correct configuration of the target device (WOL enabled in BIOS/UEFI);
-- Proper functioning of the User's local network;
-- Target device MAC address being known and correctly entered.
-
-4.3. The Licensor does not warrant that the App will wake any specific device.
-
-### 5. Limitation of Liability
-
-5.1. The User uses the App entirely **at their own risk**.
-
-5.2. The Licensor shall not be liable for any direct or indirect damages, including but not limited to: loss of data, equipment downtime, disruption of network operation, inability to wake devices, unauthorized access to devices, or any other consequences arising from the use or inability to use the App.
-
-5.3. The Licensor's liability is limited to the amount paid by the User for the App (zero).
-
-### 6. Personal Data
-
-6.1. All data entered by the User (MAC addresses, device names, IP addresses, ports) is stored exclusively on the User's device and is not transmitted to the Licensor or any third party.
-
-6.2. The processing of personal data is governed by the [Privacy Policy](PRIVACY_POLICY.md).
-
-### 7. Term and Termination
-
-7.1. The Agreement is effective from the moment the User begins using the App and is concluded for an indefinite term.
-
-7.2. The Agreement terminates upon deletion of the App from the User's device.
-
-7.3. In the event of a material breach of the Agreement by the User, the Licensor may unilaterally terminate the Agreement.
-
-### 8. Governing Law and Dispute Resolution
-
-8.1. This Agreement is governed by the laws of the Russian Federation.
-
-8.2. Disputes shall be resolved through pre-trial negotiation. If a dispute cannot be resolved pre-trial, it shall be submitted to the court at the Licensor's location.
-
-### 9. Amendments
-
-9.1. The Licensor may amend this Agreement unilaterally. Changes take effect upon publication at: https://github.com/IntelOut/WakeOnLAN.
-
-9.2. Continued use of the App after changes take effect constitutes acceptance of the amended Agreement.
+**Обновлено / Last updated: 21 июня 2026 г.**
 
 ---
 
@@ -140,7 +59,7 @@
 
 ### 6. Персональные данные
 
-6.1. Все данные, вводимые Пользователем (MAC-адреса, имена устройств, IP-адреса, порты), хранятся исключительно на устройстве Пользователя и не передаются Лицензиару или третьим лицам.
+6.1. Все данные, вводимые Пользователем (MAC-адреса, имена устройств и порты), хранятся исключительно на устройстве Пользователя и не передаются Лицензиару или третьим лицам.
 
 6.2. Обработка персональных данных регулируется [Политикой конфиденциальности](PRIVACY_POLICY.md).
 
@@ -165,3 +84,82 @@
 9.2. Продолжение использования Приложения после вступления изменений в силу означает принятие изменённого Соглашения.
 
 ---
+
+## English
+
+### 1. Parties
+
+1.1. This License Agreement (the "Agreement") is entered into between:
+
+- **IntelOut** (the "Licensor") — https://github.com/IntelOut
+- An individual or legal entity (the "User") who installs, downloads, or uses the **WakeOnLAN** mobile application (the "App") in any manner.
+
+1.2. The Agreement is a public offer under Article 437 of the Civil Code of the Russian Federation. Installation or use of the App constitutes full and unconditional acceptance of the Agreement.
+
+1.3. The App's **source code** is distributed under the terms of the **GNU General Public License v3.0 (GPL v3)**. The source code and license text are available at: https://github.com/IntelOut/WakeOnLAN. The rights to use the source code are governed exclusively by GPL v3.
+
+### 2. Subject of the Agreement
+
+2.1. The Licensor grants the User a **non-exclusive, non-transferable, royalty-free license** to use the App on the territory of all countries worldwide, for the entire duration of the copyright, in accordance with its functional purpose.
+
+2.2. The App is provided **"AS IS"**. The Licensor does not guarantee uninterrupted or error-free operation, nor fitness for any particular purpose.
+
+2.3. The functional purpose of the App is sending Wake-on-LAN (WOL) magic packets via UDP broadcast on a local network.
+
+### 3. Rights and Restrictions
+
+3.1. The User has the right to:
+- Install and use the App on any number of Android devices;
+- Use the App's functionality in accordance with its purpose;
+- Study, modify, and distribute the App's source code under the terms of GPL v3.
+
+3.2. The User is prohibited from:
+- Using the App to gain unauthorized access to third-party devices or networks;
+- Using the App in violation of applicable law;
+- Removing or altering copyright notices, trademarks, or other legal notices;
+- Distributing modified versions of the App without complying with GPL v3 requirements.
+
+### 4. Disclaimer of Warranty
+
+4.1. **The App is provided "AS IS" without any warranties, express or implied.** The Licensor disclaims all warranties, including but not limited to: merchantability, fitness for a particular purpose, non-infringement, and error-free operation.
+
+4.2. The User acknowledges that Wake-on-LAN technology depends on:
+- Correct configuration of the target device (WOL enabled in BIOS/UEFI);
+- Proper functioning of the User's local network;
+- Target device MAC address being known and correctly entered.
+
+4.3. The Licensor does not warrant that the App will wake any specific device.
+
+### 5. Limitation of Liability
+
+5.1. The User uses the App entirely **at their own risk**.
+
+5.2. The Licensor shall not be liable for any direct or indirect damages, including but not limited to: loss of data, equipment downtime, disruption of network operation, inability to wake devices, unauthorized access to devices, or any other consequences arising from the use or inability to use the App.
+
+5.3. The Licensor's liability is limited to the amount paid by the User for the App (zero).
+
+### 6. Personal Data
+
+6.1. All data entered by the User (MAC addresses, device names and ports) is stored exclusively on the User's device and is not transmitted to the Licensor or any third party.
+
+6.2. The processing of personal data is governed by the [Privacy Policy](PRIVACY_POLICY.md).
+
+### 7. Term and Termination
+
+7.1. The Agreement is effective from the moment the User begins using the App and is concluded for an indefinite term.
+
+7.2. The Agreement terminates upon deletion of the App from the User's device.
+
+7.3. In the event of a material breach of the Agreement by the User, the Licensor may unilaterally terminate the Agreement.
+
+### 8. Governing Law and Dispute Resolution
+
+8.1. This Agreement is governed by the laws of the Russian Federation.
+
+8.2. Disputes shall be resolved through pre-trial negotiation. If a dispute cannot be resolved pre-trial, it shall be submitted to the court at the Licensor's location.
+
+### 9. Amendments
+
+9.1. The Licensor may amend this Agreement unilaterally. Changes take effect upon publication at: https://github.com/IntelOut/WakeOnLAN.
+
+9.2. Continued use of the App after changes take effect constitutes acceptance of the amended Agreement.

@@ -15,7 +15,7 @@
 - Отправка WOL magic packet по UDP broadcast
 - Сохранение нескольких устройств с именем и per-device портом (1–65535)
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt, PBKDF2 100k)
-- Lottie/Bodymovin анимации (WebView dotlottie-player + Flet-native fallback) для пустого списка, отправки, ошибок
+- Flet-native анимации (без WebView и внешних CDN) для пустого списка, отправки, ошибок
 - Асинхронная загрузка списка устройств (PBKDF2 в thread executor, не блокирует UI)
 - Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window, file + SharedPreferences)
 - Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet SharedPreferences)
@@ -45,7 +45,7 @@ wol_app/
   crash.py                # Crash-log: перехват (sys.excepthook) и просмотр
   crypto.py               # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
   hwid.py                 # Стабильный HWID (платформозависимый сбор, SHA-256, кэш с backup)
-  lottie.py               # Lottie/Bodymovin анимации (WebView dotlottie-player + Flet fallback)
+  lottie.py               # Flet-native анимации без WebView и внешних запросов
   models.py               # Device dataclass (ip deprecated, port default 9)
   paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
   preferences.py          # Синхронный адаптер над Flet SharedPreferences
@@ -64,10 +64,11 @@ pyproject.toml             # Метаданные проекта, ruff, mypy, py
 .pylintrc                  # Pylint конфиг
 .pre-commit-config.yaml    # Pre-commit хуки (ruff, mypy, pylint, pytest)
 assets/
-  project.png              # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
+  project.png              # Иконка приложения 512×512 (прозрачный фон, для Google Play)
+  icon_rustore.png         # Непрозрачная иконка 512×512 для RuStore
   icon.png                 # Копия project.png
   icon.ico                 # Иконка окна для Windows desktop (6 размеров)
-  feature_graphic.png      # Графика для Google Play (1024×500)
+  feature_graphic.png      # Графика для Google Play (1024×500, без альфа-канала)
   icon256.png              # Иконка 256×256
 .github/workflows/
   test.yml                 # CI: ruff → mypy → pylint → pytest + coverage
@@ -101,20 +102,36 @@ tests/
 ```bash
 pip install -r requirements.txt "flet-cli==1.1.4"
 
-# Android APK
+# Android AAB для Google Play и APK для RuStore
+# Подпись задаётся через FLET_ANDROID_SIGNING_* (см. ниже), иначе сборка
+# будет подписана debug-ключом и не пройдёт модерацию магазинов.
+flet build aab --project WakeOnLAN \
+  --build-version 0.7.0 \
+  --build-number 1 \
+  --org com.intelout.wol
+
 flet build apk --project WakeOnLAN \
-  --build-version 0.6.0 \
+  --build-version 0.7.0 \
   --build-number 1 \
   --org com.intelout.wol
 
 # Windows desktop (exe)
 flet build windows --project WakeOnLAN \
-  --build-version 0.6.0 \
+  --build-version 0.7.0 \
   --build-number 1 \
   --company com.intelout.wol
 ```
 
-APK появится в `build/apk/`, Windows exe в `build/windows/`.
+AAB появится в `build/aab/`, APK в `build/apk/`, Windows exe в `build/windows/`.
+
+Для CI-сборок задайте secrets:
+
+- `ANDROID_KEYSTORE_BASE64` — upload-keystore в base64;
+- `ANDROID_KEYSTORE_PASSWORD` — пароль keystore;
+- `ANDROID_KEY_ALIAS` — alias ключа;
+- `ANDROID_KEY_PASSWORD` — пароль ключа.
+
+Для RuStore используйте отдельную подпись, если она отличается от подписи Google Play.
 
 ---
 
@@ -124,8 +141,8 @@ APK появится в `build/apk/`, Windows exe в `build/windows/`.
 и создаёт GitHub Release.
 
 ```bash
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 ---
@@ -167,6 +184,13 @@ PYTHONPATH=. pytest tests/ --cov=wol_app -v
   Счётчик сохраняется на диск и в Flet SharedPreferences.
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast,
   адрес `255.255.255.255`), не передаются через интернет. Таймаут сокета 10s.
+- **Без внешних CDN**: анимации и ресурсы не загружаются из интернета,
+  WebView и сторонние скрипты не используются.
+- **Без Android Auto Backup**: в манифесте задано `android:allowBackup="false"`,
+  поэтому зашифрованные устройства, соль, HWID и crash-лог не копируются
+  в Google Drive.
+- **Полный сброс**: кнопка «Сброс всех данных» удаляет устройства, `.salt`,
+  `.hwid`, crash-лог и счётчики rate-limit. После сброса данные не восстановить.
 - **MAC-валидация**: Все вводимые MAC-адреса проверяются регулярным выражением
   перед отправкой. Валидация debounced (100ms после последнего ввода).
   Пустые MAC-адреса отклоняются на уровне протокола.
