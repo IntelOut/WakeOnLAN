@@ -3,7 +3,7 @@ flet-cli==1.1.4
 flet-desktop==1.1.4
 cryptography==51.0.1
 pytest==9.0.3
-pytest-asyncio==1.2.0
+pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 pytest-html==4.2.0
 ruff==0.17.3
