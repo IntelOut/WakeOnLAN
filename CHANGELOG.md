@@ -5,24 +5,29 @@ All notable changes to this project will be documented in this file.
 ## [0.6.0] — 2026-12-04
 
 ### Changed
-- Обновлён Flet с 0.85.2 до 1.1.4 (`flet[all]>=1.1.4`)
+- Обновлён Flet с 0.85.2 до 1.1.4: runtime-зависимость `flet==1.1.4`, build-инструмент `flet-cli==1.1.4` устанавливается отдельно
 - `main.py` больше не использует удалённый `page.client_storage`: счётчики rate-limit сохраняются через `flet.SharedPreferences` и новый адаптер `wol_app/preferences.py`
+- `main.py` дожидается гидратации `SharedPreferences` до запуска UI, чтобы не потерять сохранённый lockout
 - `security.set_storage_backend()` и `ratelimit.set_storage_backend()` принимают `MutableMapping` вместо `dict`
+- Ключи хранилища вынесены в `wol_app/storage_keys.py` (единый источник истины)
 - SnackBar показывается через `page.show_dialog()` (стек диалогов Flet 1.x)
 - Копирование MAC в буфер обмена переведено на `flet.Clipboard`, тактильный отклик — на `flet.HapticFeedback`
 - `ft.alignment.Alignment.CENTER` заменён на `ft.Alignment.CENTER`; убран устаревший `use_material3`
 - `LottieContainer` переписан с удалённого `ft.UserControl` на `ft.Container`; `update_async()` заменён на `update()`
-- Обновлены README, `requirements-dev.lock.txt` и дефолтные версии в GitHub Actions
+- README, `requirements-dev.lock.txt` и дефолтные версии в GitHub Actions приведены к Flet 1.x
 
 ### Added
 - `wol_app/preferences.py` — синхронный dict-адаптер над `flet.SharedPreferences`
+- `wol_app/storage_keys.py` — общие ключи rate-limit хранилища
 - `tests/test_preferences.py` — загрузка, сохранение и отказоустойчивость адаптера
 - `tests/test_lottie.py` — сборка `LottieContainer` и fallback на Flet 1.x
-- Тесты Clipboard/HapticFeedback и SnackBar через `show_dialog`
+- Тесты Clipboard/HapticFeedback, SnackBar и порядка закрытия диалогов
 
 ### Fixed
 - Импорт `wol_app.lottie` падал на Flet 1.x из-за удалённого `ft.UserControl`
 - Удалённые в Flet 1.x `page.set_clipboard` и `page.window.vibrate` больше не используются
+- Закрытие snackbar/диалогов больше не выставляет `open = False` до `pop_dialog()`, из-за чего закрывался не тот диалог
+- Убраны несовместимые с Flet 1.x флаги `--project-name` и `--icon` из README
 
 ### Version
 - Версия поднята до 0.6.0

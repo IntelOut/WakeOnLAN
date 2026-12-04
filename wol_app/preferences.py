@@ -13,11 +13,11 @@ from collections.abc import Iterator, MutableMapping
 
 import flet as ft
 
+from wol_app.storage_keys import DECRYPT_COUNTER_KEY, SEND_HISTORY_KEY
+
 logger = logging.getLogger(__name__)
 
-_KEY_DECRYPT = "wol_decrypt_counter"
-_KEY_SEND = "wol_send_history"
-DEFAULT_KEYS = (_KEY_DECRYPT, _KEY_SEND)
+DEFAULT_KEYS = (DECRYPT_COUNTER_KEY, SEND_HISTORY_KEY)
 
 
 class SharedPreferencesBackend(MutableMapping[str, object]):
@@ -25,9 +25,9 @@ class SharedPreferencesBackend(MutableMapping[str, object]):
 
     Values are cached in memory so synchronous readers never block.  Writes
     update the cache immediately and schedule an async ``set()`` call on the
-    page loop.  :meth:`schedule_load` hydrates the cache from persistent
-    storage after the app starts; until then readers fall back to the file
-    backend in :mod:`wol_app.security` and :mod:`wol_app.ratelimit`.
+    page loop.  :meth:`load` hydrates the cache before the UI starts; until
+    then readers fall back to the file backend in :mod:`wol_app.security`
+    and :mod:`wol_app.ratelimit`.
     """
 
     def __init__(self, preferences: ft.SharedPreferences, page: ft.Page):
@@ -35,14 +35,8 @@ class SharedPreferencesBackend(MutableMapping[str, object]):
         self._page = page
         self._data: dict[str, object] = {}
 
-    def schedule_load(self, keys: tuple[str, ...] = DEFAULT_KEYS) -> None:
-        """Schedule an asynchronous load of *keys* into the memory cache."""
-        try:
-            self._page.run_task(self._load, keys)
-        except Exception as exc:
-            logger.warning("Failed to schedule SharedPreferences load: %s", exc)
-
-    async def _load(self, keys: tuple[str, ...]) -> None:
+    async def load(self, keys: tuple[str, ...] = DEFAULT_KEYS) -> None:
+        """Load *keys* from SharedPreferences into the memory cache."""
         for key in keys:
             try:
                 value = await self._preferences.get(key)
@@ -51,6 +45,13 @@ class SharedPreferencesBackend(MutableMapping[str, object]):
                 continue
             if value is not None:
                 self._data[key] = value
+
+    def schedule_load(self, keys: tuple[str, ...] = DEFAULT_KEYS) -> None:
+        """Schedule an asynchronous load of *keys* into the memory cache."""
+        try:
+            self._page.run_task(self.load, keys)
+        except Exception as exc:
+            logger.warning("Failed to schedule SharedPreferences load: %s", exc)
 
     async def _store(self, key: str, value: str) -> None:
         try:

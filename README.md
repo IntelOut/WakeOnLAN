@@ -53,6 +53,7 @@ wol_app/
   ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + SharedPreferences)
   security.py             # Rate-limiting дешифрования (файл + pluggable storage)
   storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
+  storage_keys.py         # Общие ключи rate-limit хранилища
   strings.py              # EN + RU локализация с автоопределением и ручным переключателем
   py.typed                # PEP 561 маркер типов
   ui/
@@ -98,20 +99,19 @@ tests/
 ***REMOVED***
 
 ***REMOVED***
-pip install -r requirements.txt
+***REMOVED***
 
 # Android APK
-flet build apk --project-name WakeOnLAN \
+***REMOVED***
   --build-version 0.6.0 \
 ***REMOVED***
 ***REMOVED***
 
 ***REMOVED***
-flet build windows --project-name WakeOnLAN \
+***REMOVED***
   --build-version 0.6.0 \
 ***REMOVED***
-***REMOVED*** \
-  --icon assets/icon.ico
+***REMOVED***
 ***REMOVED***
 
 APK появится в `build/apk/`, Windows exe в `build/windows/`.

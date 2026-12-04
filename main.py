@@ -24,12 +24,12 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     """Configure the page and launch the WolApp UI."""
     setup_crash_handler()
 
     backend = SharedPreferencesBackend(ft.SharedPreferences(), page)
-    backend.schedule_load()
+    await backend.load()
     security.set_storage_backend(backend)
     ratelimit.set_storage_backend(backend)
 

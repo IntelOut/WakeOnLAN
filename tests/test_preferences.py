@@ -69,6 +69,13 @@ class TestSharedPreferencesBackend:
         assert not page.tasks
 
     @pytest.mark.asyncio
+    async def test_load_hydrates_cache(self):
+        prefs = FakePreferences({"wol_decrypt_counter": "1,2.0"})
+        backend = SharedPreferencesBackend(prefs, FakePage())
+        await backend.load()
+        assert backend["wol_decrypt_counter"] == "1,2.0"
+
+    @pytest.mark.asyncio
     async def test_schedule_load_hydrates_cache(self):
         prefs = FakePreferences({"wol_decrypt_counter": "1,2.0"})
         page = FakePage()

@@ -10,6 +10,8 @@ import time
 from collections import deque
 from collections.abc import MutableMapping
 
+from wol_app.storage_keys import SEND_HISTORY_KEY
+
 logger = logging.getLogger(__name__)
 
 _MAX_SENDS = 10
@@ -98,6 +100,6 @@ def record_send(data_dir: str) -> None:
     _write_to_file(data_dir, serialized)
     if _storage_backend is not None:
         try:
-            _storage_backend["wol_send_history"] = ",".join(str(t) for t in serialized)
+            _storage_backend[SEND_HISTORY_KEY] = ",".join(str(t) for t in serialized)
         except (KeyError, TypeError) as exc:
             logger.warning("Failed to write to storage backend: %s", exc)

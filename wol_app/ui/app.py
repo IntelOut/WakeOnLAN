@@ -105,10 +105,21 @@ class WolApp:
         self.page.show_dialog(dlg)
         self.page.update()
 
+    def _close_dialog(self, dlg):
+        """Close *dlg*, popping it when it is the topmost open dialog."""
+        dialogs = getattr(getattr(self.page, "_dialogs", None), "controls", None)
+        if dlg.open and dialogs and dialogs[-1] is dlg:
+            self.page.pop_dialog()
+            return
+        dlg.open = False
+        try:
+            dlg.update()
+        except RuntimeError:
+            pass
+
     def _clear_crash_and_close(self, dlg):
         """Clear the crash log file and close the dialog."""
-        dlg.open = False
-        self.page.pop_dialog()
+        self._close_dialog(dlg)
         self._crash_log = None
         try:
             from wol_app import crash
@@ -118,8 +129,7 @@ class WolApp:
 
     def _close_dlg(self, dlg):
         """Close the currently open dialog."""
-        dlg.open = False
-        self.page.pop_dialog()
+        self._close_dialog(dlg)
         self.page.update()
 
     async def _delete_device(self, mac: str):
@@ -134,14 +144,12 @@ class WolApp:
 
     def _on_delete_confirmed(self, dlg, mac: str):
         """Close the confirmation dialog and proceed with device deletion."""
-        dlg.open = False
-        self.page.pop_dialog()
+        self._close_dialog(dlg)
         self.page.run_task(self._delete_device, mac)
 
     def _confirm_reset_data(self, dlg):
         """Show confirmation before clearing all saved device data."""
-        dlg.open = False
-        self.page.pop_dialog()
+        self._close_dialog(dlg)
         confirm_dlg: ft.AlertDialog = ft.AlertDialog(
             title=ft.Text(self.s["reset_data_title"], weight=ft.FontWeight.W_700),
             content=ft.Text(self.s["reset_data_body"]),
@@ -158,8 +166,7 @@ class WolApp:
 
     def _do_reset_data(self, dlg):
         """Clear saved device data and refresh."""
-        dlg.open = False
-        self.page.pop_dialog()
+        self._close_dialog(dlg)
         try:
             from wol_app.storage import clear_data
             clear_data()
@@ -410,15 +417,7 @@ class WolApp:
             return
         snack = self._snackbar
         self._snackbar = None
-        snack.open = False
-        try:
-            dialogs = getattr(getattr(self.page, "_dialogs", None), "controls", None)
-            if dialogs and dialogs[-1] is snack:
-                self.page.pop_dialog()
-            else:
-                snack.update()
-        except Exception:
-            pass
+        self._close_dialog(snack)
 
     def _show_snack(self, msg: str, error: bool = False):
         """Show a floating snackbar, replacing any existing one."""
