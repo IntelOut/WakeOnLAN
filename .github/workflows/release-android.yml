@@ -58,7 +58,7 @@ jobs:
           python-version: "3.12"
           cache: "pip"
       - name: Install dependencies
-        run: ***REMOVED***
+        run: pip install -r requirements.txt
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -119,7 +119,7 @@ jobs:
           xvfb-run -a flet build apk --yes \
             --build-version ${{ steps.vars.outputs.version }} \
             --build-number ${{ steps.vars.outputs.build_number }} \
-          ***REMOVED*** \
+          --org com.intelout.wol \
             --project WakeOnLAN
 
       - name: Smoke test — verify APK exists
