@@ -5,8 +5,9 @@ import os
 import pytest
 
 from wol_app.models import Device
+from wol_app.paths import data_dir
 from wol_app.security import record_failure
-from wol_app.storage import load_devices, save_devices
+from wol_app.storage import clear_all_data, load_devices, save_devices
 
 
 class TestDevice:
@@ -101,3 +102,31 @@ class TestStorage:
         assert os.path.exists(path)
         with open(path, "rb") as f:
             assert len(f.read()) > 0
+
+    def test_clear_all_data_removes_keys_and_counters(self, patched_storage):
+        save_devices([Device(name="PC", mac="AA:BB:CC:DD:EE:FF")])
+        directory = data_dir()
+        crash_path = os.path.join(directory, "crash.log")
+        with open(crash_path, "w", encoding="utf-8") as f:
+            f.write("test crash")
+
+        clear_all_data()
+
+        for name in (
+            "devices.json",
+            ".salt",
+            ".salt.backup",
+            ".hwid",
+            ".hwid.backup",
+            ".decrypt_counter",
+            ".wol_send_counter",
+            "crash.log",
+        ):
+            assert not os.path.exists(os.path.join(directory, name))
+        assert load_devices() == []
+
+    def test_save_after_clear_all_data(self, patched_storage):
+        save_devices([Device(name="Old", mac="AA:BB:CC:DD:EE:FF")])
+        clear_all_data()
+        save_devices([Device(name="New", mac="11:22:33:44:55:66")])
+        assert load_devices() == [Device(name="New", mac="11:22:33:44:55:66")]

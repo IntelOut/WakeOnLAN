@@ -40,22 +40,23 @@ _EN: dict[str, str] = {
     "use_broadcast": "Use subnet broadcast",
     "broadcast_hint": "Broadcast address",
     "app_title": "WakeOnLAN",
-    "app_subtitle": "Just another Wake-on-LAN utility",
+    "app_subtitle": "Just another WOL utility",
     "save_device": "Save device",
     "crash_badge": "Crash log available — long-press icon to view",
     "crash_title": "Crash Log",
     "clear": "Clear",
     "close": "Close",
+    "privacy": "Privacy Policy",
     "toggle_theme": "Toggle theme",
     "decryption_locked": "Decryption locked — wait 60s",
     "wol_rate_limited": "Rate limited — wait {wait}s",
     "loading_devices": "Loading devices…",
-    "reset_data": "Reset data",
-    "reset_data_title": "Clear all devices?",
-    "reset_data_body": "This will delete all saved devices. "
-                       "Use this only if decryption keeps failing and "
-                       "you want to start fresh.",
-    "data_reset": "Device data cleared",
+    "reset_data": "Reset all data",
+    "reset_data_title": "Delete all app data?",
+    "reset_data_body": "This deletes all saved devices, encryption keys, "
+                       "crash log and rate-limit counters. Saved devices "
+                       "cannot be recovered after the reset.",
+    "data_reset": "All app data cleared",
 }
 
 _RU: dict[str, str] = {
@@ -85,22 +86,23 @@ _RU: dict[str, str] = {
     "use_broadcast": "Направленный broadcast",
     "broadcast_hint": "Broadcast-адрес",
     "app_title": "WakeOnLAN",
-    "app_subtitle": "Just another Wake-on-LAN utility",
+    "app_subtitle": "Just another WOL utility",
     "save_device": "Сохранить",
     "crash_badge": "Доступен лог ошибок — зажмите иконку для просмотра",
     "crash_title": "Лог ошибок",
     "clear": "Очистить",
     "close": "Закрыть",
+    "privacy": "Политика конфиденциальности",
     "toggle_theme": "Сменить тему",
     "decryption_locked": "Расшифровка заблокирована — подождите 60с",
     "wol_rate_limited": "Лимит отправки — подождите {wait}с",
     "loading_devices": "Загрузка устройств…",
-    "reset_data": "Сброс данных",
-    "reset_data_title": "Удалить все устройства?",
-    "reset_data_body": "Все сохранённые устройства будут удалены. "
-                       "Используйте, только если расшифровка постоянно "
-                       "ошибется и вы хотите начать заново.",
-    "data_reset": "Данные устройств очищены",
+    "reset_data": "Сброс всех данных",
+    "reset_data_title": "Удалить все данные приложения?",
+    "reset_data_body": "Будут удалены все сохранённые устройства, ключи "
+                       "шифрования, crash-лог и счётчики. Восстановить "
+                       "устройства после сброса нельзя.",
+    "data_reset": "Все данные приложения очищены",
 }
 
 _TABLES: dict[str, dict[str, str]] = {

@@ -6,7 +6,7 @@ on:
       version:
         description: "Build version (semver, e.g. 0.4.0)"
         required: true
-        default: "0.6.0"
+        default: "0.7.0"
         type: string
       build_number:
         description: "Build number (integer)"
@@ -27,6 +27,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Prepare signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
 
       - name: Resolve version and build number
         id: vars
@@ -90,6 +100,11 @@ jobs:
           key: ${{ runner.os }}-android-sdk-${{ hashFiles('**/build.gradle*') }}
 
       - name: Build AAB
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE: ${{ runner.temp }}/upload-keystore.jks
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FLET_ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flet build aab --yes \
             --build-version ${{ steps.vars.outputs.version }} \
@@ -104,6 +119,15 @@ jobs:
             ls -lh build/aab/*.aab
           else
             echo "ERROR: No AAB found in build/aab/"
+            exit 1
+          fi
+
+      - name: Verify AAB signing
+        run: |
+          SIGNER=$(jarsigner -verify -verbose -certs build/aab/*.aab | grep -m1 "CN=" || true)
+          echo "$SIGNER"
+          if echo "$SIGNER" | grep -qi "Android Debug"; then
+            echo "::error::AAB is debug-signed and cannot be uploaded to Google Play or RuStore."
             exit 1
           fi
 

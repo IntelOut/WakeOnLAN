@@ -93,6 +93,16 @@ def set_storage_backend(backend: MutableMapping[str, object] | None) -> None:
     _storage_backend = backend
 
 
+def reset_state() -> None:
+    """Clear the in-memory cache and the persisted decryption counter."""
+    _cache.clear()
+    if _storage_backend is not None:
+        try:
+            _storage_backend.pop(DECRYPT_COUNTER_KEY, None)
+        except (KeyError, TypeError) as exc:
+            logger.warning("Failed to reset storage backend counter: %s", exc)
+
+
 def _ensure_cached(data_dir: str) -> None:
     """Load the counter into the in-memory cache if missing."""
     if data_dir not in _cache:

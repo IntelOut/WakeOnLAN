@@ -30,9 +30,48 @@ logger = logging.getLogger(__name__)
 
 DATA_FILE = "devices.json"
 
+_DATA_FILES = (
+    DATA_FILE,
+    ".salt",
+    ".salt.backup",
+    ".hwid",
+    ".hwid.backup",
+    ".decrypt_counter",
+    ".wol_send_counter",
+    "crash.log",
+)
+
 
 def _path() -> str:
     return os.path.join(_data_dir(), DATA_FILE)
+
+
+def clear_all_data() -> None:
+    """Delete devices, encryption key material, crash log and counters.
+
+    After this call the user starts with a fresh salt and HWID, so previously
+    saved devices cannot be recovered.  Raises ``PermissionError`` if any file
+    could not be removed.
+    """
+    from wol_app import ratelimit, security
+
+    security.reset_state()
+    ratelimit.reset_state()
+    crypto.clear_key_cache()
+
+    data_dir = _data_dir()
+    errors: list[str] = []
+    for name in _DATA_FILES:
+        path = os.path.join(data_dir, name)
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            errors.append(f"{name}: {exc}")
+    if errors:
+        raise PermissionError("Failed to clear all app data: " + "; ".join(errors))
+    logger.info("Cleared all app data in %s", data_dir)
 
 
 def clear_data() -> None:

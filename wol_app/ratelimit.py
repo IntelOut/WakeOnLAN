@@ -60,6 +60,16 @@ def set_storage_backend(backend: MutableMapping[str, object] | None) -> None:
     _storage_backend = backend
 
 
+def reset_state() -> None:
+    """Clear the in-memory send history and the persisted send history."""
+    _send_history.clear()
+    if _storage_backend is not None:
+        try:
+            _storage_backend.pop(SEND_HISTORY_KEY, None)
+        except (KeyError, TypeError) as exc:
+            logger.warning("Failed to reset storage backend send history: %s", exc)
+
+
 def check_send_allowed(data_dir: str) -> tuple[bool, int]:
     """Check if a WOL send is allowed.
 

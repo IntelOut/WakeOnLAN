@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] — 2026-12-04
+
+### Changed
+- `LottieContainer` больше не использует WebView и внешний CDN: только Flet-native анимации
+- `cryptography` зафиксирован на `51.0.1`
+- Android-конфигурация: `targetSdkVersion=36`, `allowBackup=false`, разрешение `VIBRATE`
+- Подзаголовок приложения сокращён до «Just another WOL utility»
+- GitHub Issues убран из политики конфиденциальности как канал поддержки
+- README дополнен инструкциями по AAB/APK, подписи и RuStore
+
+### Added
+- Ссылка на политику конфиденциальности в хэдере приложения (`flet.UrlLauncher`)
+- `PRIVACY_POLICY_URL` в `wol_app/config.py`
+- Кнопка «Сброс всех данных»: удаляет устройства, соль, HWID, crash-лог и счётчики rate-limit (`storage.clear_all_data`, `security.reset_state`, `ratelimit.reset_state`)
+- `assets/icon_rustore.png` — непрозрачная иконка 512×512 для RuStore
+- CI-проверки подписи, targetSdk 36 и 16 KB alignment для Android-артефактов
+- Параметры Android-подписи через secrets в GitHub Actions
+- Тесты `clear_all_data` и `PRIVACY_POLICY_URL`
+
+### Fixed
+- `feature_graphic.png` приведён к формату Google Play 1024×500 без альфа-канала
+- Политика конфиденциальности и лицензионное соглашение приведены в соответствие с фактическими permissions и локальной обработкой данных
+- `allowBackup=false` предотвращает Android Auto Backup зашифрованных данных
+
+### Version
+- Версия поднята до 0.7.0
+
 ## [0.6.0] — 2026-12-04
 
 ### Changed
@@ -94,7 +121,7 @@ All notable changes to this project will be documented in this file.
 - Button colours follow Material Design 3 (`on-primary` instead of hardcoded grey)
 - `_flash_button` uses `overlay_color` instead of `bgcolor` for theme-aware feedback
 - All hardcoded strings moved to `strings.py` (subtitle, crash dialog, tooltips, etc.)
-- App subtitle kept as untranslated slogan (`Just another Wake-on-LAN utility`)
+- App subtitle kept as untranslated slogan (`Just another WOL utility`)
 
 ### Removed
 - Legacy v0.2.x migration code (`_legacy_collect_seed`, `_derive_legacy_key`, `decrypt_legacy`, `_migrate_if_needed`)
