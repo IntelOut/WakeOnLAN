@@ -109,7 +109,6 @@ def _show_consent_flow(page: ft.Page) -> None:
         )
     )
     page.show_dialog(dlg)
-    dlg.open = True
     page.update()
 
 
@@ -157,7 +156,7 @@ def _start_app(page: ft.Page, s: dict[str, str]) -> None:
         ),
         use_material3=True,
     )
-    WolApp(page, read_crash())
+    WolApp(page, read_crash(), on_restart=lambda: _show_consent_flow(page))
 
 
 if __name__ == "__main__":

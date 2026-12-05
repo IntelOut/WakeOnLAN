@@ -18,21 +18,29 @@ def _path() -> str:
 
 
 def setup_handler():
-    """Install sys.excepthook that writes crashes to a file."""
+    """Install ``sys.excepthook`` that writes crashes to a file.
+
+    The previously installed hook (unless it is already ours) is preserved
+    and invoked afterwards, so default error reporting is not lost.
+    """
+    previous = sys.excepthook
+
+    def handler(exc_type, exc_value, exc_tb):
+        try:
+            with open(_path(), "a", encoding="utf-8") as f:
+                f.write(f"\n=== {datetime.now()} ===\n")
+                traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
+        except (OSError, PermissionError) as exc:
+            logger.error("Failed to write crash log: %s", exc)
+        if not getattr(previous, "_wol_crash_hook", False):
+            previous(exc_type, exc_value, exc_tb)
+
+    handler._wol_crash_hook = True  # type: ignore[attr-defined]
     try:
         os.makedirs(os.path.dirname(_path()), exist_ok=True)
-
-        def handler(exc_type, exc_value, exc_tb):
-            try:
-                with open(_path(), "a", encoding="utf-8") as f:
-                    f.write(f"\n=== {datetime.now()} ===\n")
-                    traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
-            except (OSError, PermissionError) as exc:
-                logger.error("Failed to write crash log: %s", exc)
-
-        sys.excepthook = handler
     except (OSError, PermissionError) as exc:
         logger.error("Failed to set up crash handler: %s", exc)
+    sys.excepthook = handler
 
 
 def read() -> str | None:

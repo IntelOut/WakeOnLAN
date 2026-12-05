@@ -113,59 +113,67 @@ class TestFileFallback:
 class TestAndroidKeystoreBackend:
     """Tests for _AndroidKeystore backend (via direct instantiation)."""
 
-    def test_store_and_load(self):
-        ks = _AndroidKeystore()
+    def test_store_and_load(self, tmp_dir):
+        ks = _AndroidKeystore(tmp_dir)
         ks.store("key", b"data")
         assert ks.load("key") == b"data"
 
-    def test_load_missing(self):
-        ks = _AndroidKeystore()
+    def test_load_missing(self, tmp_dir):
+        ks = _AndroidKeystore(tmp_dir)
         assert ks.load("nonexistent") is None
 
-    def test_delete(self):
-        ks = _AndroidKeystore()
+    def test_delete(self, tmp_dir):
+        ks = _AndroidKeystore(tmp_dir)
         ks.store("k", b"v")
         ks.delete("k")
         assert ks.load("k") is None
 
-    def test_is_hardware_backed(self):
-        ks = _AndroidKeystore()
-        assert ks.is_hardware_backed() is True
+    def test_is_not_hardware_backed(self, tmp_dir):
+        ks = _AndroidKeystore(tmp_dir)
+        assert ks.is_hardware_backed() is False
 
-    def test_overwrite(self):
-        ks = _AndroidKeystore()
+    def test_overwrite(self, tmp_dir):
+        ks = _AndroidKeystore(tmp_dir)
         ks.store("k", b"first")
         ks.store("k", b"second")
         assert ks.load("k") == b"second"
+
+    def test_persists_across_instances(self, tmp_dir):
+        _AndroidKeystore(tmp_dir).store("k", b"durable")
+        assert _AndroidKeystore(tmp_dir).load("k") == b"durable"
 
 
 class TestIosKeychainBackend:
     """Tests for _IosKeychain backend (via direct instantiation)."""
 
-    def test_store_and_load(self):
-        ks = _IosKeychain()
+    def test_store_and_load(self, tmp_dir):
+        ks = _IosKeychain(tmp_dir)
         ks.store("key", b"data")
         assert ks.load("key") == b"data"
 
-    def test_load_missing(self):
-        ks = _IosKeychain()
+    def test_load_missing(self, tmp_dir):
+        ks = _IosKeychain(tmp_dir)
         assert ks.load("nonexistent") is None
 
-    def test_delete(self):
-        ks = _IosKeychain()
+    def test_delete(self, tmp_dir):
+        ks = _IosKeychain(tmp_dir)
         ks.store("k", b"v")
         ks.delete("k")
         assert ks.load("k") is None
 
-    def test_is_hardware_backed(self):
-        ks = _IosKeychain()
-        assert ks.is_hardware_backed() is True
+    def test_is_not_hardware_backed(self, tmp_dir):
+        ks = _IosKeychain(tmp_dir)
+        assert ks.is_hardware_backed() is False
 
-    def test_overwrite(self):
-        ks = _IosKeychain()
+    def test_overwrite(self, tmp_dir):
+        ks = _IosKeychain(tmp_dir)
         ks.store("k", b"first")
         ks.store("k", b"second")
         assert ks.load("k") == b"second"
+
+    def test_persists_across_instances(self, tmp_dir):
+        _IosKeychain(tmp_dir).store("k", b"durable")
+        assert _IosKeychain(tmp_dir).load("k") == b"durable"
 
 
 class TestBackendAbstract:

@@ -1,13 +1,16 @@
 """WOL protocol: MAC validation, normalisation, and magic-packet sending."""
 
 import asyncio
+import logging
 import re
 import socket
+
+logger = logging.getLogger(__name__)
 
 
 def validate_mac(mac: str) -> bool:
     """Return True if *mac* matches XX:XX:XX:XX:XX:XX or XX-XX-XX-XX-XX-XX."""
-    return bool(re.match(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$", mac.strip()))
+    return re.fullmatch(r"([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", mac.strip()) is not None
 
 
 def normalize_mac(mac: str) -> str:
@@ -41,5 +44,6 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
         return (False, f"Timeout: {e}")
     except (OSError, PermissionError) as e:
         return (False, f"Network error: {e}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — surface any unexpected error to the UI
+        logger.exception("Unexpected error sending WOL packet: %s", e)
         return (False, f"Error: {e}")

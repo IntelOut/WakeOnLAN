@@ -12,8 +12,8 @@
 - Отправка WOL magic packet по UDP broadcast
 - Сохранение нескольких устройств с именем и per-device портом (1–65535)
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt, PBKDF2 100k)
-- Хранение ключевого материала в аппаратно-защищённом Keystore (Android Keystore / iOS Keychain) с graceful fallback на desktop
-- Lottie/Bodymovin анимации (WebView dotlottie-player + Flet-native fallback) для пустого списка, отправки, ошибок
+- Хранение ключевого материала в app-private каталоге (`<data_dir>/.keystore/`) с честным флагом `is_hardware_backed()` (аппаратная интеграция Android Keystore / iOS Keychain — см. «Модель угроз»)
+- Flet-native анимации-заглушки (пульсация/шейк) для пустого списка, отправки, ошибок
 - Асинхронная загрузка списка устройств (PBKDF2 в thread executor, не блокирует UI)
 - Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window) — защита от случайного флуда
 - Rate-limiting дешифрования (5 ошибок → 60s блокировка) с dual persistence (файл + Flet client_storage)
@@ -41,8 +41,8 @@ wol_app/
   crash.py                # Crash-log: перехват (sys.excepthook) и просмотр
   crypto.py               # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
   hwid.py                 # Стабильный HWID (платформозависимый сбор, SHA-256, кэш в Keystore)
-  keystore.py             # Абстракция KeyStore (Android Keystore / iOS Keychain / fallback)
-  lottie.py               # Lottie/Bodymovin анимации (WebView dotlottie-player + Flet fallback)
+  keystore.py             # Абстракция KeyStore (app-private storage; hardware-backed TBD)
+  lottie.py               # Flet-native анимации-заглушки (pulse/shake)
   models.py               # Device dataclass (ip deprecated, port default 9)
   paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
   protocol.py             # MAC-валидация, normalize, magic packet, async отправка
@@ -106,21 +106,21 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project-name WakeOnLAN \
-  --build-version 0.5.2 \
+  --build-version 0.6.1 \
   --org com.netwolf \
   --android-min-sdk 26 \
   --android-target-sdk 35
 
 # Android AAB
 flet build aab --project-name WakeOnLAN \
-  --build-version 0.5.2 \
+  --build-version 0.6.1 \
   --org com.netwolf \
   --android-min-sdk 26 \
   --android-target-sdk 35
 
 # Windows desktop
 flet build windows --project-name WakeOnLAN \
-  --build-version 0.5.2 \
+  --build-version 0.6.1 \
   --icon assets/icon.ico
 
 APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build/windows/`.
@@ -135,11 +135,11 @@ APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build
 - `ANDROID_KEY_PASSWORD` — пароль ключа
 
 # AAB (manual dispatch)
-gh workflow run build-aab.yml -f version=0.5.2 -f build_number=1
+gh workflow run build-aab.yml -f version=0.6.1 -f build_number=1
 
 # APK + GitHub Release (по тегу)
-git tag v0.5.2-android
-git push origin v0.5.2-android
+git tag v0.6.1-android
+git push origin v0.6.1-android
 
 ## Тестирование
 
@@ -161,9 +161,11 @@ pylint main.py wol_app/ tests/
   Windows MachineGUID, macOS IOPlatformUUID, Linux machine-id, Android ID,
   iOS identifierForVendor) + случайной 32-байтовой соли через
   PBKDF2-HMAC-SHA256 (100k итераций). Результат кэшируется в Keystore.
-- **Keystore**: Ключевой материал (соль, HWID) хранится в аппаратно-защищённом
-  хранилище платформы (Android Keystore, iOS Keychain). На desktop — файловый
-  fallback с явным предупреждением о понижении уровня защиты.
+- **Keystore**: Ключевой материал (соль, HWID) хранится в app-private каталоге
+  `<data_dir>/.keystore/` (base64 JSON). Аппаратная интеграция с Android Keystore /
+  iOS Keychain в текущей сборке **не реализована**, поэтому
+  `KeyStore.is_hardware_backed()` возвращает `False` — это честный признак того,
+  что материал не защищён оборудованием (см. «Модель угроз»).
 - **Downgrade-защита (AAD)**: Начиная с v0.5.0 схема (`SCHEMA_VERSION = b"\x01"`)
   встраивается как Additional Authenticated Data (AAD) в AES-GCM. Старые
   ciphertext-ы (v0.2–v0.4) автоматически читаются через fallback без AAD.
@@ -194,7 +196,20 @@ pylint main.py wol_app/ tests/
 - **Валидация порта**: Порт проверяется на диапазон 1–65535 (пустое поле → 9).
 - **Обработка ошибок**: Все сетевые ошибки обрабатываются с выводом сообщения
   пользователю через SnackBar. Unhandled exceptions записываются в crash.log
-  через `sys.excepthook`.
+  через `sys.excepthook` (исходный хук сохраняется и вызывается после записи).
+
+### Модель угроз
+
+Приложение ориентировано на защиту от **случайного** доступа к данным, а не от
+целенаправленного злоумышленника с доступом к файловой системе устройства:
+
+- Ключ шифрования выводится из HWID (SHA-256 от MachineGUID / machine-id /
+  hostname) и соли. HWID **не является секретом** и в ряде случаев восстановим.
+- На desktop и в текущей Android/iOS-сборке и соль, и HWID хранятся в открытом
+  виде рядом с зашифрованным файлом устройств. Поэтому шифрование не защищает
+  данные от того, кто читает каталог приложения.
+- Настоящая аппаратная защита (Android Keystore / iOS Keychain) и/или
+  пользовательский пароль — предмет будущих версий.
 
 ## Лицензия
 

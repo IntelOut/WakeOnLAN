@@ -55,10 +55,10 @@ def revoke_and_clean_data() -> None:
     try:
         from wol_app.hwid import _keystore
         ks = _keystore()
-        ks.delete("hwid")
-        ks.delete("hwid.backup")
+        for entry in ("hwid", "hwid.backup", "salt", "salt.backup"):
+            ks.delete(entry)
     except Exception as exc:
-        logger.warning("Failed to clear HWID from keystore: %s", exc)
+        logger.warning("Failed to clear key material from keystore: %s", exc)
     try:
         d = data_dir()
         keystore_dir = os.path.join(d, ".keystore")

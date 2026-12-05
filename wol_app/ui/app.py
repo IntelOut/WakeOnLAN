@@ -24,13 +24,14 @@ Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
 import asyncio
 import logging
 import webbrowser
+from collections.abc import Callable
 
 import flet as ft
 
 from wol_app import VERSION
 from wol_app.models import Device
 from wol_app.protocol import normalize_mac, send_wol, validate_mac
-from wol_app.storage import load_devices, save_devices
+from wol_app.storage import DecryptionLockedError, load_devices, save_devices
 from wol_app.strings import detect_locale, get_strings
 from wol_app.ui.widgets import build_device_card
 
@@ -53,8 +54,17 @@ def _parse_port(raw: str) -> int | None:
 class WolApp:
     """Root controller that owns all UI controls and event handlers."""
 
-    def __init__(self, page: ft.Page, crash_log: str | None = None):
-        """Bind the page, build the UI, and optionally show a crash banner."""
+    def __init__(
+        self,
+        page: ft.Page,
+        crash_log: str | None = None,
+        on_restart: Callable[[], None] | None = None,
+    ):
+        """Bind the page, build the UI, and optionally show a crash banner.
+
+        *on_restart* is invoked after consent revocation to return to the
+        consent screen; when ``None`` the page is left cleared.
+        """
         self.page = page
         self.s = get_strings()
         self._sending = False
@@ -63,6 +73,10 @@ class WolApp:
         self._snackbar: ft.SnackBar | None = None
         self._crash_log = crash_log
         self._mac_debounce_task: asyncio.Task | None = None
+        self._on_restart = on_restart
+        self._clipboard: ft.Clipboard | None = None
+        self._drawer: ft.NavigationDrawer | None = None
+        self._revoke_dlg: ft.AlertDialog | None = None
         self._build_ui()
         if crash_log:
             self._show_crash_badge(crash_log)
@@ -172,7 +186,10 @@ class WolApp:
 
     def _copy_to_clipboard(self, text: str):
         """Copy text to the system clipboard."""
-        self.page.set_clipboard(text)
+        if self._clipboard is None:
+            self._clipboard = ft.Clipboard()
+            self.page.services.append(self._clipboard)
+        self.page.run_task(self._clipboard.set, text)
         self._show_snack(self.s["copied"])
 
     def _haptic_feedback(self):
@@ -180,10 +197,13 @@ class WolApp:
 
         Falls back silently on platforms without vibration API.
         """
+        vibrate = getattr(self.page, "vibrate", None)
+        if vibrate is None:
+            return
         try:
-            self.page.vibrate(duration=50) if hasattr(self.page, "vibrate") else None
-        except Exception:
-            pass
+            vibrate(duration=50)
+        except Exception:  # noqa: BLE001 — vibration is best-effort
+            logger.debug("Haptic feedback unavailable on this platform")
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
@@ -544,18 +564,21 @@ class WolApp:
         self.page.show_dialog(self._revoke_dlg)
 
     def _do_cancel_revoke(self) -> None:
-        self._revoke_dlg.open = False
+        if self._revoke_dlg is not None:
+            self._revoke_dlg.open = False
         self.page.update()
 
     def _do_revoke_consent(self) -> None:
         self.page.run_task(self._do_revoke_async)
 
     async def _do_revoke_async(self) -> None:
-        self._revoke_dlg.open = False
+        dlg = self._revoke_dlg
+        if dlg is not None:
+            dlg.open = False
         self.page.update()
         await asyncio.sleep(0.05)
-        if self._revoke_dlg in self.page.overlay:
-            self.page.overlay.remove(self._revoke_dlg)
+        if dlg is not None and dlg in self.page.overlay:
+            self.page.overlay.remove(dlg)
         self.page.pop_dialog()
         self.page.update()
         await asyncio.sleep(0.15)
@@ -571,11 +594,15 @@ class WolApp:
         self.page.run_task(self._restart_to_consent)
 
     async def _restart_to_consent(self) -> None:
-        """Reload the page to the consent screen after a short delay."""
+        """Return to the consent screen after a short delay.
+
+        Delegates to the *on_restart* callback supplied by the entry point,
+        avoiding a circular import of :mod:`main`.
+        """
         await asyncio.sleep(1.5)
         self.page.controls.clear()
-        from main import _show_consent_flow
-        _show_consent_flow(self.page)
+        if self._on_restart is not None:
+            self._on_restart()
         self.page.update()
 
     async def _flash_button(self, btn: ft.FilledButton):
@@ -717,7 +744,13 @@ class WolApp:
         self.page.update()
 
         loop = asyncio.get_running_loop()
-        devices = await loop.run_in_executor(None, load_devices)
+        try:
+            devices = await loop.run_in_executor(
+                None, lambda: load_devices(raise_on_lockout=True)
+            )
+        except DecryptionLockedError:
+            devices = []
+            self._show_snack(self.s["decryption_locked"], True)
 
         self.list_view.controls.clear()
         for i, d in enumerate(devices):

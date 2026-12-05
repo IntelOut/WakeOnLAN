@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.netwolf.wakeonlan"
     android:versionCode="1"
-    android:versionName="0.5.2">
+    android:versionName="0.6.1">
 
     <!-- Wake-on-LAN requires UDP broadcast -->
     <uses-permission android:name="android.permission.INTERNET" />

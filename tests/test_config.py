@@ -34,7 +34,7 @@ class TestConfigFallback:
 
             from wol_app import config as cfg
             importlib.reload(cfg)
-            assert cfg.VERSION == "0.6.0"
+            assert cfg.VERSION == cfg._FALLBACK_VERSION
 
     def test_fallback_on_corrupted_file(self):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as f:
@@ -45,7 +45,7 @@ class TestConfigFallback:
 
                 from wol_app import config as cfg
                 importlib.reload(cfg)
-                assert cfg.VERSION == "0.6.0"
+                assert cfg.VERSION == cfg._FALLBACK_VERSION
 
     def test_fallback_on_permission_error(self):
         with patch("wol_app.config.open", side_effect=PermissionError("denied")):
@@ -53,4 +53,4 @@ class TestConfigFallback:
 
             from wol_app import config as cfg
             importlib.reload(cfg)
-            assert cfg.VERSION == "0.6.0"
+            assert cfg.VERSION == cfg._FALLBACK_VERSION

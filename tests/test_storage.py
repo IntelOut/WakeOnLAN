@@ -132,6 +132,22 @@ class TestStorage:
             f.write(b"tooshort")  # < 13 bytes
         assert load_devices() == []
 
+    def test_load_devices_raises_on_lockout(self, patched_storage):
+        from wol_app.storage import DecryptionLockedError
+        save_devices([Device(name="A", mac="AA:BB:CC:DD:EE:FF")])
+        data_dir = os.environ["WOL_DATA_DIR"]
+        for _ in range(5):
+            record_failure(data_dir)
+        with pytest.raises(DecryptionLockedError):
+            load_devices(raise_on_lockout=True)
+
+    def test_load_devices_returns_empty_on_lockout_by_default(self, patched_storage):
+        save_devices([Device(name="A", mac="AA:BB:CC:DD:EE:FF")])
+        data_dir = os.environ["WOL_DATA_DIR"]
+        for _ in range(5):
+            record_failure(data_dir)
+        assert load_devices() == []
+
     def test_save_devices_raises_on_write_error(self, patched_storage):
         devs = [Device(name="PC", mac="AA:BB:CC:DD:EE:FF")]
         # Ensure salt exists first

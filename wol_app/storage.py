@@ -31,6 +31,14 @@ logger = logging.getLogger(__name__)
 DATA_FILE = "devices.json"
 
 
+class DecryptionLockedError(RuntimeError):
+    """Raised by :func:`load_devices` when decryption is rate-limited.
+
+    Callers that need to distinguish "no saved devices" from "temporarily
+    locked out" can pass ``raise_on_lockout=True`` to :func:`load_devices`.
+    """
+
+
 def _path() -> str:
     return os.path.join(_data_dir(), DATA_FILE)
 
@@ -52,20 +60,22 @@ def clear_data() -> None:
         raise PermissionError(f"Failed to clear device data: {exc}") from exc
 
 
-def load_devices() -> list[Device]:
+def load_devices(*, raise_on_lockout: bool = False) -> list[Device]:
     """Load saved devices from encrypted disk.  Returns an empty list on any error.
 
     .. note::
         When the decryption rate-limiter is locked out, the function
-        logs a warning and returns an empty list.  Callers should
-        check :func:`~wol_app.security.check_decryption_allowed`
-        before calling to distinguish "no data" from "locked out".
+        logs a warning and returns an empty list by default.  Pass
+        ``raise_on_lockout=True`` to raise :class:`DecryptionLockedError`
+        instead, so callers can distinguish "no data" from "locked out".
     """
     p = _path()
     if not os.path.exists(p):
         return []
 
     if not check_decryption_allowed(_data_dir()):
+        if raise_on_lockout:
+            raise DecryptionLockedError("Decryption is temporarily locked out")
         logger.warning("Decryption locked out — returning empty list")
         return []
 

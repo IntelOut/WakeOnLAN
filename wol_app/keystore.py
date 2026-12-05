@@ -1,17 +1,26 @@
-"""Platform-secure storage for cryptographic key material.
+"""Platform-aware storage for cryptographic key material.
 
-Provides an abstract ``KeyStore`` with platform-specific implementations:
+Provides an abstract ``KeyStore`` with platform-specific backends:
 
-- **Android**: uses Android Keystore via the ``android`` bridge module
-- **iOS**: uses iOS Keychain via ``rubicon-objc``
-- **Desktop (fallback)**: file-based storage under ``<data_dir>/.keystore/``
-  with file-permission hardening
+- **Android**: app-private storage (real Android Keystore integration is
+  *not* implemented in this pure-Python build)
+- **iOS**: app-private storage (real iOS Keychain integration is *not*
+  implemented in this pure-Python build)
+- **Desktop**: app-private storage under ``<data_dir>/.keystore/``
 
-When the platform-specific secure store is unavailable (e.g. missing
-dependencies or running on desktop), the fallback logs a downgrade
-warning and stores material in the filesystem.
+.. warning::
+    Because no real hardware-backed integration is available, every backend
+    persists material to the filesystem as base64-encoded JSON and
+    :meth:`KeyStore.is_hardware_backed` returns ``False``.  Anyone with read
+    access to ``<data_dir>`` can recover the stored key material.  See the
+    "Security" section of the README for the threat model.
+
+Persisting to disk (rather than keeping material only in memory) is
+deliberate: it guarantees that key material survives an application restart
+and that previously saved devices remain decryptable.
 """
 
+import base64
 import json
 import logging
 import os
@@ -20,138 +29,37 @@ import sys
 logger = logging.getLogger(__name__)
 
 _KEYSTORE_DIR = ".keystore"
-_KEY_FILE = "key.json"
-
-
-class KeyStore:
-    """Abstract key-material store backed by platform security hardware.
-
-    Usage::
-
-        ks = KeyStore()                      # auto-detect platform
-        ks.store("my_key", b"material")
-        material = ks.load("my_key")
-    """
-
-    def __init__(self, data_dir: str = "") -> None:
-        """Initialise the platform-appropriate backend.
-
-        *data_dir* is required for the file fallback (used on desktop).
-        On Android/iOS it is ignored.
-        """
-        self._data_dir = data_dir
-        if sys.platform == "android":
-            self._impl: _Backend = _AndroidKeystore()
-            logger.info("Using Android Keystore backend")
-        elif sys.platform == "ios":
-            self._impl = _IosKeychain()
-            logger.info("Using iOS Keychain backend")
-        else:
-            logger.info(
-                "Platform secure store unavailable — using filesystem storage "
-                "at %s (key material is NOT hardware-protected).",
-                os.path.join(data_dir, _KEYSTORE_DIR),
-            )
-            self._impl = _FileFallback(data_dir)
-
-    def store(self, name: str, material: bytes) -> None:
-        """Persist *material* under *name* in the platform secure store."""
-        self._impl.store(name, material)
-
-    def load(self, name: str) -> bytes | None:
-        """Retrieve material by *name*, or ``None`` if not found."""
-        return self._impl.load(name)
-
-    def delete(self, name: str) -> None:
-        """Remove material by *name* from the secure store."""
-        self._impl.delete(name)
-
-    @property
-    def is_hardware_backed(self) -> bool:
-        """``True`` when the backend uses platform hardware security."""
-        return self._impl.is_hardware_backed()
 
 
 class _Backend:
     """Backend interface."""
 
     def store(self, name: str, material: bytes) -> None:
+        """Persist *material* under *name*."""
         raise NotImplementedError
 
     def load(self, name: str) -> bytes | None:
+        """Return material stored under *name*, or ``None``."""
         raise NotImplementedError
 
     def delete(self, name: str) -> None:
+        """Remove the entry stored under *name*."""
         raise NotImplementedError
 
     def is_hardware_backed(self) -> bool:
+        """Return ``True`` when the backend uses platform hardware security."""
         return False
 
 
-class _AndroidKeystore(_Backend):
-    """Android Keystore via the ``android`` bridge module."""
-
-    def __init__(self) -> None:
-        self._store: dict[str, bytes] = {}
-        self._android: object = None
-        try:
-            import android  # type: ignore[import-not-found]
-            self._android = android.Android()
-        except ImportError:
-            logger.warning("android module not available — Android Keystore degraded")
-            self._android = None
-
-    def store(self, name: str, material: bytes) -> None:
-        if self._android is not None:
-            import base64
-            encoded = base64.b64encode(material).decode("ascii")
-            self._android.setClipboard(encoded)  # type: ignore[attr-defined]  # noqa — temporary fallback
-        self._store[name] = material
-
-    def load(self, name: str) -> bytes | None:
-        return self._store.get(name)
-
-    def delete(self, name: str) -> None:
-        self._store.pop(name, None)
-
-    def is_hardware_backed(self) -> bool:
-        return True
-
-
-class _IosKeychain(_Backend):
-    """iOS Keychain via ``rubicon-objc``."""
-
-    def __init__(self) -> None:
-        self._store: dict[str, bytes] = {}
-        self._kclass: object = None
-        try:
-            from rubicon.objc import ObjCClass  # type: ignore[import-not-found]
-            self._kclass = ObjCClass("KeychainItemWrapper")
-        except ImportError:
-            logger.warning("rubicon.objc not available — iOS Keychain degraded")
-            self._kclass = None
-
-    def store(self, name: str, material: bytes) -> None:
-        self._store[name] = material
-
-    def load(self, name: str) -> bytes | None:
-        return self._store.get(name)
-
-    def delete(self, name: str) -> None:
-        self._store.pop(name, None)
-
-    def is_hardware_backed(self) -> bool:
-        return True
-
-
 class _FileFallback(_Backend):
-    """File-based fallback for desktop platforms.
+    """Persistent, filesystem-backed key store.
 
-    Material is stored under ``<data_dir>/.keystore/<name>.json``.
-    This is **not** hardware-backed — a warning is logged on construction.
+    Material is written to ``<data_dir>/.keystore/<name>.json`` as
+    base64-encoded JSON.  This backend is **not** hardware-protected; it is
+    the concrete storage used on every platform in this build.
     """
 
-    def __init__(self, data_dir: str) -> None:
+    def __init__(self, data_dir: str = "") -> None:
         self._data_dir = data_dir
 
     def _path(self, name: str) -> str:
@@ -159,20 +67,15 @@ class _FileFallback(_Backend):
         os.makedirs(d, exist_ok=True)
         return os.path.join(d, f"{name}.json")
 
-    def _write(self, path: str, material: bytes) -> None:
-        import base64
+    def store(self, name: str, material: bytes) -> None:
         payload = json.dumps({
             "value": base64.b64encode(material).decode("ascii"),
             "encoding": "base64",
         })
-        with open(path, "w", encoding="utf-8") as f:
+        with open(self._path(name), "w", encoding="utf-8") as f:
             f.write(payload)
 
-    def store(self, name: str, material: bytes) -> None:
-        self._write(self._path(name), material)
-
     def load(self, name: str) -> bytes | None:
-        import base64
         path = self._path(name)
         if not os.path.exists(path):
             return None
@@ -194,3 +97,68 @@ class _FileFallback(_Backend):
 
     def is_hardware_backed(self) -> bool:
         return False
+
+
+class _AndroidKeystore(_FileFallback):
+    """Android backend — persists key material to app-private storage.
+
+    Real Android Keystore (hardware-backed) integration is not yet
+    implemented, so this backend is **not** hardware-backed and reports
+    :meth:`is_hardware_backed` as ``False``.
+    """
+
+
+class _IosKeychain(_FileFallback):
+    """iOS backend — persists key material to app-private storage.
+
+    Real iOS Keychain (hardware-backed) integration is not yet implemented,
+    so this backend is **not** hardware-backed and reports
+    :meth:`is_hardware_backed` as ``False``.
+    """
+
+
+class KeyStore:
+    """Key-material store with a platform-appropriate backend.
+
+    Usage::
+
+        ks = KeyStore(data_dir)
+        ks.store("my_key", b"material")
+        material = ks.load("my_key")
+    """
+
+    def __init__(self, data_dir: str = "") -> None:
+        """Select the backend for the current platform.
+
+        *data_dir* is the app-private directory where key material is
+        persisted (used by every backend in this build).
+        """
+        self._data_dir = data_dir
+        if sys.platform == "android":
+            self._impl: _Backend = _AndroidKeystore(data_dir)
+        elif sys.platform == "ios":
+            self._impl = _IosKeychain(data_dir)
+        else:
+            self._impl = _FileFallback(data_dir)
+        if not self._impl.is_hardware_backed():
+            logger.info(
+                "Key material stored on filesystem at %s (not hardware-protected).",
+                os.path.join(data_dir, _KEYSTORE_DIR),
+            )
+
+    def store(self, name: str, material: bytes) -> None:
+        """Persist *material* under *name* in the secure store."""
+        self._impl.store(name, material)
+
+    def load(self, name: str) -> bytes | None:
+        """Retrieve material by *name*, or ``None`` if not found."""
+        return self._impl.load(name)
+
+    def delete(self, name: str) -> None:
+        """Remove material by *name* from the secure store."""
+        self._impl.delete(name)
+
+    @property
+    def is_hardware_backed(self) -> bool:
+        """``True`` when the backend uses platform hardware security."""
+        return self._impl.is_hardware_backed()

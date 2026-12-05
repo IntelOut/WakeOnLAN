@@ -13,6 +13,9 @@ logger = logging.getLogger(__name__)
 _APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PYPROJECT = os.path.join(_APP_ROOT, "pyproject.toml")
 
+#: Version used when ``pyproject.toml`` cannot be read (keep in sync with it).
+_FALLBACK_VERSION = "0.6.1"
+
 VERSION: str
 
 try:
@@ -22,7 +25,7 @@ try:
     VERSION = data["project"]["version"]
 except (FileNotFoundError, PermissionError, tomllib.TOMLDecodeError) as exc:
     logger.warning("Failed to read version from pyproject.toml: %s", exc)
-    VERSION = "0.6.0"
+    VERSION = _FALLBACK_VERSION
 except Exception as exc:
     logger.exception("Unexpected error reading version: %s", exc)
-    VERSION = "0.6.0"
+    VERSION = _FALLBACK_VERSION

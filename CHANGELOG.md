@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.1] — 2026-12-05
+
+### Fixed
+- **KeyStore больше не теряет ключевой материал**: бэкенды `_AndroidKeystore` и
+  `_IosKeychain` хранили данные только в памяти, из-за чего соль и HWID терялись
+  при перезапуске и сохранённые устройства становились нерасшифровываемыми.
+  Теперь все бэкенды персистентны (app-private storage).
+- `is_hardware_backed()` больше не возвращает `True` при отсутствии аппаратной
+  интеграции — теперь честно `False`.
+- Удалён небезопасный хак `setClipboard` из Android-бэкенда KeyStore.
+- Копирование MAC в буфер обмена приведено к API Flet 1.x (`ft.Clipboard` service
+  вместо несуществующего `page.set_clipboard`).
+- `revoke_and_clean_data()` теперь удаляет также соль (`salt`, `salt.backup`).
+- `lottie.py` больше не использует удалённые `ft.UserControl`/`ft.WebView` и
+  устаревший `update_async()`.
+- `sys.excepthook` сохраняет исходный хук (стандартный вывод не теряется).
+- `validate_mac()` использует `re.fullmatch` (строгий разбор без trailing `\n`).
+
+### Changed
+- Циклическая зависимость UI→entrypoint устранена: `WolApp` принимает
+  `on_restart`-callback вместо `from main import ...`.
+- Версия приведена к единому источнику (`pyproject.toml` = 0.6.1; синхронизированы
+  fallback в `config.py`, `AndroidManifest.xml`, README). Добавлена константа
+  `config._FALLBACK_VERSION`.
+- `pyproject.toml` дополнен `[build-system]`, `[project.dependencies]`,
+  `optional-dependencies` и конфигом coverage.
+- `load_devices(raise_on_lockout=True)` позволяет отличить «нет данных» от локаута
+  дешифрования (новое исключение `DecryptionLockedError`).
+- Удалены неиспользуемые строки локализации.
+
+### Added
+- Тесты персистентности KeyStore, удаления соли при отзыве согласия и явного
+  локаута дешифрования.
+
 ## [0.5.0] — 2026-06-25
 
 ### Added
@@ -29,6 +63,8 @@ All notable changes to this project will be documented in this file.
 - `_key_cache` global dict wrapped with `threading.Lock`
 - test `test_different_nonce_each_time` — clears salt between encryptions to force different keys
 - test `test_roundtrip` — no longer expects `ip` in round-trip (field dropped from serialisation)
+
+## [0.4.1] — 2026-06-18
 
 ### Added
 - Version number displayed in header below subtitle (`v0.4.1`)
@@ -182,8 +218,6 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 - Separate `_RU.md` files (merged into bilingual docs)
-
-***REMOVED***
 
 ## [0.1.1] — 2026-06-17
 

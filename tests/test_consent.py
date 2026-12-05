@@ -21,8 +21,8 @@ class TestConsent:
         assert check_accepted() is False
 
     def test_revoke_clears_device_data(self, patched_storage):
-        from wol_app.storage import load_devices, save_devices
         from wol_app.models import Device
+        from wol_app.storage import load_devices, save_devices
         save_devices([Device(name="Test", mac="AA:BB:CC:DD:EE:FF")])
         assert len(load_devices()) == 1
         revoke_and_clean_data()
@@ -47,3 +47,12 @@ class TestConsent:
         ks.store("hwid", b"test")
         revoke_and_clean_data()
         assert ks.load("hwid") is None
+
+    def test_revoke_clears_salt(self, patched_storage):
+        from wol_app.hwid import _keystore
+        ks = _keystore()
+        ks.store("salt", b"test_salt")
+        ks.store("salt.backup", b"test_salt")
+        revoke_and_clean_data()
+        assert ks.load("salt") is None
+        assert ks.load("salt.backup") is None
