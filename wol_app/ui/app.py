@@ -464,31 +464,46 @@ class WolApp:
         self._drawer = ft.NavigationDrawer(
             on_dismiss=lambda _: None,
             controls=[
-                ft.Container(height=12),
-                ft.Text(self.s["app_title"], size=18, weight=ft.FontWeight.W_700),
-                ft.Divider(height=8),
-                ft.TextButton(
-                    content=ft.Text(self.s["accept_license"], size=14),
-                    on_click=lambda _: self._open_legal_drawer("LICENSE.html"),
-                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=8, horizontal=16)),
-                ),
-                ft.TextButton(
-                    content=ft.Text(self.s["accept_privacy"], size=14),
-                    on_click=lambda _: self._open_legal_drawer("PRIVACY_POLICY.html"),
-                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=8, horizontal=16)),
-                ),
-                ft.Divider(height=8),
-                ft.Text(self.s["contact_operator"], size=12, color=ft.Colors.GREY_500),
-                ft.Divider(height=16),
-                ft.FilledButton(
-                    content=ft.Row([
-                        ft.Icon(ft.Icons.DELETE_FOREVER, color=ft.Colors.RED_ACCENT_200),
-                        ft.Text(self.s["revoke_consent"], color=ft.Colors.RED_ACCENT_200),
-                    ], alignment=ft.MainAxisAlignment.CENTER),
-                    on_click=lambda _: self._revoke_from_drawer(),
-                    style=ft.ButtonStyle(
-                        shape=ft.RoundedRectangleBorder(radius=8),
-                    ),
+                ft.Container(
+                    content=ft.Column([
+                        ft.Container(height=16),
+                        ft.Icon(ft.Icons.SHIELD_OUTLINED, size=40, color=ft.Colors.INDIGO_ACCENT_200),
+                        ft.Text(self.s["app_title"], size=22, weight=ft.FontWeight.W_700),
+                        ft.Text(self.s["contact_operator"], size=11, color=ft.Colors.GREY_500),
+                        ft.Divider(height=16),
+                        ft.ListTile(
+                            leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
+                            title=ft.Text(self.s["accept_license"], size=15),
+                            on_click=lambda _: self._open_legal_drawer("LICENSE.html"),
+                        ),
+                        ft.ListTile(
+                            leading=ft.Icon(ft.Icons.PRIVACY_TIP_OUTLINED),
+                            title=ft.Text(self.s["accept_privacy"], size=15),
+                            on_click=lambda _: self._open_legal_drawer("PRIVACY_POLICY.html"),
+                        ),
+                        ft.Divider(height=12),
+                        ft.Container(
+                            content=ft.Column([
+                                ft.Text(self.s["revoke_consent_title"], size=14, weight=ft.FontWeight.W_600),
+                                ft.Text(self.s["revoke_consent_body"], size=11, color=ft.Colors.GREY_500),
+                                ft.Container(height=8),
+                                ft.FilledButton(
+                                    content=ft.Row([
+                                        ft.Icon(ft.Icons.DELETE_FOREVER, size=18, color=ft.Colors.WHITE),
+                                        ft.Text(self.s["revoke_consent"], color=ft.Colors.WHITE, size=13),
+                                    ], alignment=ft.MainAxisAlignment.CENTER),
+                                    on_click=lambda _: self._revoke_from_drawer(),
+                                    style=ft.ButtonStyle(
+                                        bgcolor=ft.Colors.RED_ACCENT_700,
+                                        shape=ft.RoundedRectangleBorder(radius=8),
+                                        padding=ft.Padding.symmetric(vertical=10),
+                                    ),
+                                ),
+                            ]),
+                            padding=ft.Padding.symmetric(horizontal=16),
+                        ),
+                    ], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    padding=ft.Padding.symmetric(horizontal=8),
                 ),
             ],
         )
