@@ -31,6 +31,7 @@ class TestConfigFallback:
     def test_fallback_on_missing_file(self):
         with patch("wol_app.config._PYPROJECT", "nonexistent.toml"):
             import importlib
+
             from wol_app import config as cfg
             importlib.reload(cfg)
             assert cfg.VERSION == "0.6.0"
@@ -41,6 +42,7 @@ class TestConfigFallback:
             f.flush()
             with patch("wol_app.config._PYPROJECT", f.name):
                 import importlib
+
                 from wol_app import config as cfg
                 importlib.reload(cfg)
                 assert cfg.VERSION == "0.6.0"
@@ -48,6 +50,7 @@ class TestConfigFallback:
     def test_fallback_on_permission_error(self):
         with patch("wol_app.config.open", side_effect=PermissionError("denied")):
             import importlib
+
             from wol_app import config as cfg
             importlib.reload(cfg)
             assert cfg.VERSION == "0.6.0"

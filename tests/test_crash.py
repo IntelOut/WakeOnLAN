@@ -1,7 +1,7 @@
 """Unit tests for crash log read/write/clear — including setup_handler edge cases."""
 import os
 import sys
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from wol_app.crash import clear, read, setup_handler
 

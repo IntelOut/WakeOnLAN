@@ -206,18 +206,6 @@ class WolApp:
                     ft.Text("|", size=11, color=ft.Colors.GREY_500),
                     self._legal_privacy_btn,
                 ], alignment=ft.MainAxisAlignment.CENTER, spacing=2),
-                ft.TextButton(
-                    content=ft.Text(self.s["contact_operator"], size=9, color=ft.Colors.GREY_500),
-                    on_click=lambda _: self._open_url("mailto:privacy@intelout.ru"),
-                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
-                ),
-                ft.Row([
-                    ft.TextButton(
-                        content=ft.Text(self.s["revoke_consent"], size=11, color=ft.Colors.RED_ACCENT_200),
-                        on_click=lambda _: self._confirm_revoke_consent(),
-                        style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8, vertical=2)),
-                    ),
-                ], alignment=ft.MainAxisAlignment.CENTER),
             ], spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding.symmetric(vertical=4),
         )
@@ -293,6 +281,13 @@ class WolApp:
             on_click=self._on_theme_toggle,
             icon_size=20,
         )
+        self._menu_btn = ft.IconButton(
+            icon=ft.Icons.MENU,
+            tooltip="Menu",
+            on_click=self._open_drawer,
+            icon_size=20,
+        )
+        self._build_drawer()
         self._logo_image = ft.Image(src="project.png", width=64, height=64)
 
         _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
@@ -321,7 +316,7 @@ class WolApp:
                                     _subtitle_text,
                                     _version_text,
                                 ], spacing=0, expand=True),
-                                ft.Row([self._locale_btn, self._theme_icon_btn], spacing=0),
+                                ft.Row([self._locale_btn, self._theme_icon_btn, self._menu_btn], spacing=0),
                             ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                             ft.Divider(height=12),
                             _save_device_header,
@@ -463,6 +458,57 @@ class WolApp:
             webbrowser.open(url)
         except OSError as exc:
             logger.warning("Failed to open URL: %s", exc)
+
+    def _build_drawer(self) -> None:
+        """Build the NavigationDrawer with legal links, contact, and consent revocation."""
+        self.page.drawer = ft.NavigationDrawer(
+            on_dismiss=lambda _: None,
+            controls=[
+                ft.Container(height=12),
+                ft.Text(self.s["app_title"], size=18, weight=ft.FontWeight.W_700),
+                ft.Divider(height=8),
+                ft.TextButton(
+                    content=ft.Text(self.s["accept_license"], size=14),
+                    on_click=lambda _: self._open_legal_drawer("LICENSE.html"),
+                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=8, horizontal=16)),
+                ),
+                ft.TextButton(
+                    content=ft.Text(self.s["accept_privacy"], size=14),
+                    on_click=lambda _: self._open_legal_drawer("PRIVACY_POLICY.html"),
+                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=8, horizontal=16)),
+                ),
+                ft.Divider(height=8),
+                ft.Text(self.s["contact_operator"], size=12, color=ft.Colors.GREY_500),
+                ft.Divider(height=16),
+                ft.FilledButton(
+                    content=ft.Row([
+                        ft.Icon(ft.Icons.DELETE_FOREVER, color=ft.Colors.RED_ACCENT_200),
+                        ft.Text(self.s["revoke_consent"], color=ft.Colors.RED_ACCENT_200),
+                    ], alignment=ft.MainAxisAlignment.CENTER),
+                    on_click=lambda _: self._revoke_from_drawer(),
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=8),
+                    ),
+                ),
+            ],
+        )
+
+    def _open_drawer(self, _e) -> None:
+        if self.page.drawer:
+            self.page.drawer.open = True
+            self.page.update()
+
+    def _open_legal_drawer(self, path: str) -> None:
+        if self.page.drawer:
+            self.page.drawer.open = False
+            self.page.update()
+        self._open_legal(path)
+
+    def _revoke_from_drawer(self) -> None:
+        if self.page.drawer:
+            self.page.drawer.open = False
+            self.page.update()
+        self._confirm_revoke_consent()
 
     def _confirm_revoke_consent(self) -> None:
         """Show confirmation before revoking consent and deleting all data."""

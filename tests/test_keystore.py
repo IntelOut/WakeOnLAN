@@ -1,8 +1,7 @@
 """Unit tests for :mod:`wol_app.keystore` — platform-secure storage abstraction."""
 import os
-import sys
 import tempfile
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -87,7 +86,6 @@ class TestFileFallback:
         ks = KeyStore(tmp_dir)
         ks.store("bad", b"original")
         ks.delete("bad")
-        import json
         path = os.path.join(tmp_dir, ".keystore", "bad.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

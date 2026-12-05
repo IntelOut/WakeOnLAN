@@ -81,13 +81,10 @@ class TestDataDir:
 
     def test_home_fallback_to_project_root(self):
         with tempfile.TemporaryDirectory() as tmp:
-            old_home = os.environ.get("HOME")
-            old_userprofile = os.environ.get("USERPROFILE")
             with patch("os.path.expanduser", return_value=tmp):
                 with patch("os.makedirs", side_effect=[PermissionError("denied"), None]):
                     result = data_dir()
                     assert ".wol_data" in result
-                    # clean up cache for other tests
                     clear_cache()
 
     def test_clear_cache_clears(self):
