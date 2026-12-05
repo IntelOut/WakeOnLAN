@@ -1,12 +1,11 @@
 """Unit tests for HWID collection and caching."""
-
 import hashlib
-import os
 from unittest.mock import MagicMock, patch
 
 from wol_app.hwid import (
     _android_id,
     _collect_system_seed,
+    _keystore,
     _linux_machine_id,
     _read_cached,
     _windows_machine_guid,
@@ -15,49 +14,56 @@ from wol_app.hwid import (
 )
 
 
+def _clear_hwid_from_keystore():
+    """Remove any cached HWID entries from the keystore."""
+    ks = _keystore()
+    ks.delete("hwid")
+    ks.delete("hwid.backup")
+
+
 class TestHwidCaching:
-    """Tests for HWID cache read/write."""
+    """Tests for HWID cache read/write via KeyStore."""
 
-    def test_read_cached_no_file(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
-        assert _read_cached(data_dir) is None
+    def setup_method(self):
+        _clear_hwid_from_keystore()
 
-    def test_write_and_read_cached(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
+    def test_read_cached_no_file(self):
+        assert _read_cached() is None
+
+    def test_write_and_read_cached(self):
         digest = "a" * 64
-        _write_cached(data_dir, digest)
-        result = _read_cached(data_dir)
+        _write_cached(digest)
+        result = _read_cached()
         assert result == digest
 
-    def test_read_cached_invalid_length(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
-        _write_cached(data_dir, "too_short")
-        os.remove(os.path.join(data_dir, ".hwid.backup"))
-        assert _read_cached(data_dir) is None
+    def test_read_cached_invalid_length(self):
+        _write_cached("too_short")
+        ks = _keystore()
+        ks.delete("hwid.backup")
+        ks.delete("hwid")
+        ks.store("hwid", b"too_short")
+        assert _read_cached() is None
 
-    def test_read_cached_invalid_hex(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
-        _write_cached(data_dir, "g" * 64)
-        os.remove(os.path.join(data_dir, ".hwid.backup"))
-        assert _read_cached(data_dir) is None
+    def test_read_cached_invalid_hex(self):
+        ks = _keystore()
+        ks.store("hwid", b"g" * 64)
+        ks.store("hwid.backup", b"g" * 64)
+        assert _read_cached() is None
 
-    def test_backup_fallback(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
+    def test_backup_fallback(self):
         digest = "b" * 64
-        os.makedirs(data_dir, exist_ok=True)
-        backup_path = os.path.join(data_dir, ".hwid.backup")
-        with open(backup_path, "w", encoding="utf-8") as f:
-            f.write(digest)
-        primary_path = os.path.join(data_dir, ".hwid")
-        if os.path.exists(primary_path):
-            os.remove(primary_path)
-        result = _read_cached(data_dir)
+        ks = _keystore()
+        ks.store("hwid.backup", digest.encode("ascii"))
+        ks.delete("hwid")
+        result = _read_cached()
         assert result == digest
-        assert os.path.exists(primary_path)
 
 
 class TestGetStableHwid:
     """Tests for :func:`wol_app.hwid.get_stable_hwid`."""
+
+    def setup_method(self):
+        _clear_hwid_from_keystore()
 
     def test_returns_string(self):
         hwid = get_stable_hwid()
@@ -73,10 +79,10 @@ class TestGetStableHwid:
         hwid = get_stable_hwid()
         assert all(c in "0123456789abcdef" for c in hwid)
 
-    def test_cached_value_used(self, patched_storage):
-        data_dir = os.environ["WOL_DATA_DIR"]
+    def test_cached_value_used(self):
+        _clear_hwid_from_keystore()
         fake_digest = hashlib.sha256(b"test_cache").hexdigest()
-        _write_cached(data_dir, fake_digest)
+        _write_cached(fake_digest)
         hwid = get_stable_hwid()
         assert hwid == fake_digest
 

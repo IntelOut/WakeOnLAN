@@ -6,6 +6,7 @@ to prevent accidental flooding of the local network.
 
 import logging
 import os
+import threading
 import time
 from collections import deque
 
@@ -16,6 +17,7 @@ _WINDOW_SECONDS = 60
 _COUNTER_FILE = ".wol_send_counter"
 
 _send_history: dict[str, deque[float]] = {}
+_send_history_lock = threading.Lock()
 _storage_backend = None
 
 
@@ -66,33 +68,35 @@ def check_send_allowed(data_dir: str) -> tuple[bool, int]:
       - if not allowed: remaining is the wait time in seconds
     """
     now = time.time()
-    timestamps = _send_history.get(data_dir)
-    if timestamps is None:
-        timestamps_data = _read_from_file(data_dir)
-        timestamps = deque(timestamps_data, maxlen=_MAX_SENDS)
-        _send_history[data_dir] = timestamps
+    with _send_history_lock:
+        timestamps = _send_history.get(data_dir)
+        if timestamps is None:
+            timestamps_data = _read_from_file(data_dir)
+            timestamps = deque(timestamps_data, maxlen=_MAX_SENDS)
+            _send_history[data_dir] = timestamps
 
-    cutoff = now - _WINDOW_SECONDS
-    while timestamps and timestamps[0] < cutoff:
-        timestamps.popleft()
+        cutoff = now - _WINDOW_SECONDS
+        while timestamps and timestamps[0] < cutoff:
+            timestamps.popleft()
 
-    remaining = _MAX_SENDS - len(timestamps)
-    if remaining <= 0:
-        oldest = timestamps[0] if timestamps else now
-        wait = int(_WINDOW_SECONDS - (now - oldest))
-        return False, max(wait, 1)
-    return True, remaining
+        remaining = _MAX_SENDS - len(timestamps)
+        if remaining <= 0:
+            oldest = timestamps[0] if timestamps else now
+            wait = int(_WINDOW_SECONDS - (now - oldest))
+            return False, max(wait, 1)
+        return True, remaining
 
 
 def record_send(data_dir: str) -> None:
     """Record a WOL send attempt."""
     now = time.time()
-    timestamps = _send_history.get(data_dir)
-    if timestamps is None:
-        timestamps_data = _read_from_file(data_dir)
-        timestamps = deque(timestamps_data, maxlen=_MAX_SENDS)
-        _send_history[data_dir] = timestamps
-    timestamps.append(now)
+    with _send_history_lock:
+        timestamps = _send_history.get(data_dir)
+        if timestamps is None:
+            timestamps_data = _read_from_file(data_dir)
+            timestamps = deque(timestamps_data, maxlen=_MAX_SENDS)
+            _send_history[data_dir] = timestamps
+        timestamps.append(now)
 
     serialized = list(timestamps)
     _write_to_file(data_dir, serialized)

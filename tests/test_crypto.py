@@ -27,9 +27,10 @@ class TestSalt:
         salt2 = crypto._load_or_generate_salt(data_dir)
         assert salt1 == salt2
 
-    def test_salt_file_created(self, data_dir):
+    def test_salt_stored_in_keystore(self, data_dir):
         crypto._load_or_generate_salt(data_dir)
-        assert os.path.exists(os.path.join(data_dir, ".salt"))
+        ks = crypto._keystore(data_dir)
+        assert ks.load("salt") is not None
 
 
 class TestKeyDerivation:
@@ -61,8 +62,9 @@ class TestKeyDerivation:
     def test_key_changes_when_salt_removed(self, data_dir):
         key1 = crypto.derive_key(data_dir)
         crypto.clear_key_cache()
-        os.remove(os.path.join(data_dir, ".salt"))
-        os.remove(os.path.join(data_dir, ".salt.backup"))
+        ks = crypto._keystore(data_dir)
+        ks.delete("salt")
+        ks.delete("salt.backup")
         key2 = crypto.derive_key(data_dir)
         assert key1 != key2
 
@@ -98,8 +100,9 @@ class TestEncryptDecrypt:
         plain = b"test"
         ct1 = crypto.encrypt(plain, data_dir)
         crypto.clear_key_cache()
-        os.remove(os.path.join(data_dir, ".salt"))
-        os.remove(os.path.join(data_dir, ".salt.backup"))
+        ks = crypto._keystore(data_dir)
+        ks.delete("salt")
+        ks.delete("salt.backup")
         ct2 = crypto.encrypt(plain, data_dir)
         assert ct1 != ct2
 

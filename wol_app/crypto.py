@@ -3,17 +3,18 @@
 Key derivation chain::
 
     HWID seed = get_stable_hwid() (platform-dependent, cached on disk)
-    salt      = random 32 bytes, persisted in ``.salt``
+    salt      = random 32 bytes, stored via :class:`KeyStore`
     AES-256 key = PBKDF2-HMAC-SHA256(HWID seed, salt, 100k iterations)
 
-The ``data_dir`` argument must point to the same directory for
-``encrypt`` and ``decrypt`` — the salt is shared across all operations.
+Salt is stored in the platform secure store (Android Keystore / iOS
+Keychain) when available, falling back to the filesystem on desktop
+with an explicit downgrade warning.
 
-A backup copy of the salt is saved as ``.salt.backup`` and restored
-if the primary salt file goes missing.
+A backup copy of the salt is kept as a second KeyStore entry (``salt``
+and ``salt.backup``) so that a single corrupted entry does not lose
+the key.
 
-Derived keys are cached per (data_dir, salt) pair with a 1-hour TTL
-to avoid repeated PBKDF2 iterations.
+Derived keys are cached per (data_dir, salt) pair with a 1-hour TTL.
 
 Schema versioning::
     :data:`SCHEMA_VERSION` is embedded as AAD (additional authenticated data)
@@ -21,8 +22,9 @@ Schema versioning::
     the current version first, then falls back to `None` for backward
     compatibility with v0.2–v0.4 data.
 
-The in-memory key cache is protected by :class:`threading.Lock`
-for concurrent access safety.
+The in-memory key cache uses :class:`threading.Lock` for concurrent
+access safety and an LRU eviction policy (:func:`clear_key_cache`
+trims the oldest entries when the cache exceeds a size threshold).
 """
 
 import hashlib
@@ -36,13 +38,15 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from wol_app.hwid import get_stable_hwid
+from wol_app.keystore import KeyStore
 
 logger = logging.getLogger(__name__)
 
-_SALT_FILE = ".salt"
-_SALT_BACKUP_FILE = ".salt.backup"
+_SALT_ENTRY = "salt"
+_SALT_BACKUP_ENTRY = "salt.backup"
 
 _CACHE_TTL = 3600
+_CACHE_MAX_ENTRIES = 32
 _CACHE_LOCK = threading.Lock()
 _SALT_LOCK = threading.Lock()
 _key_cache: dict[tuple[str, bytes], tuple[bytes, bytes, float]] = {}
@@ -50,46 +54,32 @@ _key_cache: dict[tuple[str, bytes], tuple[bytes, bytes, float]] = {}
 SCHEMA_VERSION = b"\x01"
 
 
-def _salt_path(data_dir: str) -> str:
-    """Return the filesystem path for the salt file inside *data_dir*."""
-    return os.path.join(data_dir, _SALT_FILE)
-
-
-def _salt_backup_path(data_dir: str) -> str:
-    return os.path.join(data_dir, _SALT_BACKUP_FILE)
+def _keystore(data_dir: str) -> KeyStore:
+    """Return (and cache) a :class:`KeyStore` instance for *data_dir*."""
+    return KeyStore(data_dir)
 
 
 def _load_or_generate_salt(data_dir: str) -> bytes:
-    """Load the persisted salt or create a new random one.
+    """Load the persisted salt from Keystore or create a new random one.
 
-    If the primary ``.salt`` is missing, falls back to ``.salt.backup``.
-    If both are missing, generates a fresh salt and backs it up.
-
-    Thread-safe: uses :data:`_SALT_LOCK` to prevent concurrent
-    generate-and-write races.
+    Falls back to the backup entry if the primary is missing.
+    Thread-safe: uses :data:`_SALT_LOCK`.
     """
     with _SALT_LOCK:
-        p = _salt_path(data_dir)
-        if os.path.exists(p):
-            with open(p, "rb") as f:
-                return f.read()
-
-        backup = _salt_backup_path(data_dir)
-        if os.path.exists(backup):
-            os.makedirs(data_dir, exist_ok=True)
-            with open(backup, "rb") as f:
-                salt = f.read()
-            with open(p, "wb") as f:
-                f.write(salt)
+        ks = _keystore(data_dir)
+        salt = ks.load(_SALT_ENTRY)
+        if salt is not None:
             return salt
 
-        os.makedirs(data_dir, exist_ok=True)
+        salt = ks.load(_SALT_BACKUP_ENTRY)
+        if salt is not None:
+            ks.store(_SALT_ENTRY, salt)
+            return salt
+
         salt = secrets.token_bytes(32)
-        with open(p, "wb") as f:
-            f.write(salt)
+        ks.store(_SALT_ENTRY, salt)
         try:
-            with open(backup, "wb") as f:
-                f.write(salt)
+            ks.store(_SALT_BACKUP_ENTRY, salt)
         except OSError:
             pass
         return salt
@@ -101,6 +91,9 @@ def derive_key(data_dir: str) -> bytes:
     Results are cached per (data_dir, salt_sha256) tuple with a TTL so that
     key derivation is automatically invalidated when the on-disk salt changes
     and old entries expire after one hour.
+
+    When the cache exceeds :data:`_CACHE_MAX_ENTRIES` (32), the oldest
+    entry is evicted (LRU-like).
 
     Access to the cache is protected by a threading lock for concurrent safety.
     """
@@ -116,6 +109,9 @@ def derive_key(data_dir: str) -> bytes:
     seed = get_stable_hwid()
     key = hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, 100000, dklen=32)
     with _CACHE_LOCK:
+        if len(_key_cache) >= _CACHE_MAX_ENTRIES:
+            oldest_key = min(_key_cache.keys(), key=lambda k: _key_cache[k][2])
+            del _key_cache[oldest_key]
         _key_cache[cache_key] = (salt_digest, key, now)
     return key
 

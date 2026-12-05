@@ -67,6 +67,11 @@ _EN: dict[str, str] = {
                        "you want to start fresh.",
     "data_reset": "Device data cleared",
     "legal_footer": "License Agreement | Privacy Policy",
+    "revoke_consent": "Revoke Consent",
+    "revoke_consent_title": "Revoke Consent & Delete Data",
+    "revoke_consent_body": "This will permanently delete all saved device data, encryption keys, and crash logs. The app will restart and ask you to accept the agreement again. Continue?",
+    "consent_revoked": "Consent revoked, all data deleted",
+    "contact_operator": "Contact: privacy@intelout.ru",
 }
 
 _RU: dict[str, str] = {
@@ -121,6 +126,11 @@ _RU: dict[str, str] = {
                        "ошибется и вы хотите начать заново.",
     "data_reset": "Данные устройств очищены",
     "legal_footer": "Лицензионное соглашение | Политика конфиденциальности",
+    "revoke_consent": "Отозвать согласие",
+    "revoke_consent_title": "Отзыв согласия и удаление данных",
+    "revoke_consent_body": "Все сохранённые устройства, ключи шифрования и crash-log будут безвозвратно удалены. Приложение перезапустится и запросит принятие согласия заново. Продолжить?",
+    "consent_revoked": "Согласие отозвано, все данные удалены",
+    "contact_operator": "Контакты: privacy@intelout.ru",
 }
 
 _TABLES: dict[str, dict[str, str]] = {

@@ -190,8 +190,6 @@ All notable changes to this project will be documented in this file.
 ### Added
 - In-app crash log viewer (no USB/ADB required)
 
-***REMOVED***
-
 ## [0.1.0] — 2026-06-17
 
 ### Added

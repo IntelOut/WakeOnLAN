@@ -5,12 +5,12 @@ Provides a stable, platform-appropriate identifier instead of relying on
 (``02:00:00:00:00:00``) and is therefore unsuitable for persistent
 encryption keys.
 
-The identifier is cached in :mod:`wol_app.paths` so that the same value
-is returned across process restarts.
+The identifier is cached in the platform KeyStore (Android Keystore /
+iOS Keychain) when available, falling back to filesystem on desktop
+with a downgrade warning.
 """
 
 import hashlib
-import os
 import platform
 import re
 import socket
@@ -18,56 +18,53 @@ import subprocess
 import sys
 import uuid
 
+from wol_app.keystore import KeyStore
 from wol_app.paths import data_dir as _data_dir
 
-_HWID_FILE = ".hwid"
-_HWID_BACKUP_FILE = ".hwid.backup"
+_HWID_ENTRY = "hwid"
+_HWID_BACKUP_ENTRY = "hwid.backup"
 _HASH_LEN = 32
 
 
-def _read_cached(data_dir: str) -> str | None:
-    """Read the cached HWID hex digest from disk, or return None.
+def _keystore() -> KeyStore:
+    """Return a :class:`KeyStore` instance for HWID storage."""
+    return KeyStore(_data_dir())
 
-    If the primary ``.hwid`` is missing, falls back to ``.hwid.backup``.
+
+def _read_cached() -> str | None:
+    """Read the cached HWID hex digest from KeyStore, or return None.
+
+    Falls back to the backup entry if the primary is missing.
     """
-    path = os.path.join(data_dir, _HWID_FILE)
-    if os.path.exists(path):
+    ks = _keystore()
+    raw = ks.load(_HWID_ENTRY)
+    if raw is not None:
         try:
-            with open(path, encoding="utf-8") as f:
-                value = f.read().strip()
+            value = raw.decode("ascii").strip()
             if len(value) == _HASH_LEN * 2 and re.fullmatch(r"[0-9a-f]+", value):
                 return value
-        except OSError:
+        except (ValueError, UnicodeDecodeError):
             pass
 
-    backup = os.path.join(data_dir, _HWID_BACKUP_FILE)
-    if os.path.exists(backup):
+    raw = ks.load(_HWID_BACKUP_ENTRY)
+    if raw is not None:
         try:
-            with open(backup, encoding="utf-8") as f:
-                value = f.read().strip()
+            value = raw.decode("ascii").strip()
             if len(value) == _HASH_LEN * 2 and re.fullmatch(r"[0-9a-f]+", value):
-                os.makedirs(data_dir, exist_ok=True)
-                with open(path, "w", encoding="utf-8") as f:
-                    f.write(value)
+                ks.store(_HWID_ENTRY, raw)
                 return value
-        except OSError:
+        except (ValueError, UnicodeDecodeError):
             pass
     return None
 
 
-def _write_cached(data_dir: str, value: str) -> None:
-    """Persist the HWID hex digest to disk with a backup copy."""
-    path = os.path.join(data_dir, _HWID_FILE)
-    backup = os.path.join(data_dir, _HWID_BACKUP_FILE)
+def _write_cached(value: str) -> None:
+    """Persist the HWID hex digest to KeyStore with a backup copy."""
+    ks = _keystore()
+    data = value.encode("ascii")
+    ks.store(_HWID_ENTRY, data)
     try:
-        os.makedirs(data_dir, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(value)
-        try:
-            with open(backup, "w", encoding="utf-8") as f:
-                f.write(value)
-        except OSError:
-            pass
+        ks.store(_HWID_BACKUP_ENTRY, data)
     except OSError:
         pass
 
@@ -190,16 +187,15 @@ def _collect_system_seed() -> str:
 def get_stable_hwid() -> str:
     """Return a stable hex-encoded SHA-256 hardware identifier.
 
-    The value is cached on disk so that subsequent calls return the same
-    hash even if the underlying hardware seed changes (e.g. an Android
-    device that initially returned a randomised MAC).
+    The value is cached in the platform KeyStore so that subsequent calls
+    return the same hash even if the underlying hardware seed changes
+    (e.g. an Android device that initially returned a randomised MAC).
     """
-    data_dir = _data_dir()
-    cached = _read_cached(data_dir)
+    cached = _read_cached()
     if cached:
         return cached
 
     seed = _collect_system_seed()
     digest = hashlib.sha256(seed.encode("utf-8", errors="replace")).hexdigest()
-    _write_cached(data_dir, digest)
+    _write_cached(digest)
     return digest

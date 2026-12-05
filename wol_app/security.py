@@ -13,6 +13,7 @@ The UI layer may override the storage backend with Flet's
 
 import logging
 import os
+import threading
 import time
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ _LOCKOUT_SECONDS = 60
 _COUNTER_FILE = ".decrypt_counter"
 
 _cache: dict[str, tuple[int, float, bool]] = {}
+_cache_lock = threading.Lock()
 _storage_backend = None
 
 
@@ -93,32 +95,36 @@ def set_storage_backend(backend) -> None:
 
 def _ensure_cached(data_dir: str) -> None:
     """Load the counter into the in-memory cache if missing."""
-    if data_dir not in _cache:
-        count, ts = _read_counter(data_dir)
-        allowed = count < _MAX_CONSECUTIVE_FAILURES or (time.time() - ts) > _LOCKOUT_SECONDS
-        _cache[data_dir] = (count, ts, allowed)
+    with _cache_lock:
+        if data_dir not in _cache:
+            count, ts = _read_counter(data_dir)
+            allowed = count < _MAX_CONSECUTIVE_FAILURES or (time.time() - ts) > _LOCKOUT_SECONDS
+            _cache[data_dir] = (count, ts, allowed)
 
 
 def check_decryption_allowed(data_dir: str) -> bool:
     """Return True if decryption may proceed; False if temporarily locked."""
     _ensure_cached(data_dir)
-    count, ts, _ = _cache[data_dir]
-    allowed = count < _MAX_CONSECUTIVE_FAILURES or (time.time() - ts) > _LOCKOUT_SECONDS
-    _cache[data_dir] = (count, ts, allowed)
+    with _cache_lock:
+        count, ts, _ = _cache[data_dir]
+        allowed = count < _MAX_CONSECUTIVE_FAILURES or (time.time() - ts) > _LOCKOUT_SECONDS
+        _cache[data_dir] = (count, ts, allowed)
     return allowed
 
 
 def record_failure(data_dir: str) -> None:
     """Increment the consecutive failure counter."""
-    count, ts, _ = _cache.get(data_dir, (0, 0.0, True))
-    count += 1
-    ts = time.time()
-    allowed = count < _MAX_CONSECUTIVE_FAILURES
-    _cache[data_dir] = (count, ts, allowed)
+    with _cache_lock:
+        count, ts, _ = _cache.get(data_dir, (0, 0.0, True))
+        count += 1
+        ts = time.time()
+        allowed = count < _MAX_CONSECUTIVE_FAILURES
+        _cache[data_dir] = (count, ts, allowed)
     _write_counter(data_dir, count, ts)
 
 
 def record_success(data_dir: str) -> None:
     """Reset the consecutive failure counter."""
-    _cache[data_dir] = (0, 0.0, True)
+    with _cache_lock:
+        _cache[data_dir] = (0, 0.0, True)
     _write_counter(data_dir, 0, 0.0)

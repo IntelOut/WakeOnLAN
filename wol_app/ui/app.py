@@ -9,12 +9,14 @@ Layout (top to bottom):
             ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾
             Wake Up — full width + loading spinner
   List:     saved device cards or empty state (async-loaded via thread executor)
+  Footer:   Legal links, consent revocation, operator contact
 
 Features:
   - Async device list refresh (PBKDF2 in thread executor, non-blocking startup)
   - WOL send rate-limiting (10/60s via :mod:`wol_app.ratelimit`)
   - Haptic/vibration feedback on send (platform-aware)
   - WOL rate-limit check before every send
+  - Consent revocation with data wipe and app restart
 
 Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
 """
@@ -198,11 +200,25 @@ class WolApp:
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
         )
         self._legal_footer_container = ft.Container(
-            content=ft.Row([
-                self._legal_license_btn,
-                ft.Text("|", size=11, color=ft.Colors.GREY_500),
-                self._legal_privacy_btn,
-            ], alignment=ft.MainAxisAlignment.CENTER, spacing=2),
+            content=ft.Column([
+                ft.Row([
+                    self._legal_license_btn,
+                    ft.Text("|", size=11, color=ft.Colors.GREY_500),
+                    self._legal_privacy_btn,
+                ], alignment=ft.MainAxisAlignment.CENTER, spacing=2),
+                ft.TextButton(
+                    content=ft.Text(self.s["contact_operator"], size=9, color=ft.Colors.GREY_500),
+                    on_click=lambda _: self._open_url("mailto:privacy@intelout.ru"),
+                    style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
+                ),
+                ft.Row([
+                    ft.TextButton(
+                        content=ft.Text(self.s["revoke_consent"], size=11, color=ft.Colors.RED_ACCENT_200),
+                        on_click=lambda _: self._confirm_revoke_consent(),
+                        style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8, vertical=2)),
+                    ),
+                ], alignment=ft.MainAxisAlignment.CENTER),
+            ], spacing=2, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding.symmetric(vertical=4),
         )
         self.mac = ft.TextField(
@@ -441,6 +457,51 @@ class WolApp:
             webbrowser.open(f"https://intelout.ru/legal/{path}")
         except OSError as exc:
             logger.warning("Failed to open legal doc: %s", exc)
+
+    def _open_url(self, url: str) -> None:
+        try:
+            webbrowser.open(url)
+        except OSError as exc:
+            logger.warning("Failed to open URL: %s", exc)
+
+    def _confirm_revoke_consent(self) -> None:
+        """Show confirmation before revoking consent and deleting all data."""
+        dlg: ft.AlertDialog = ft.AlertDialog(
+            title=ft.Text(self.s["revoke_consent_title"], weight=ft.FontWeight.W_700),
+            content=ft.Text(self.s["revoke_consent_body"]),
+            actions=[
+                ft.TextButton(self.s["cancel"], on_click=lambda _: self._close_dlg(dlg)),
+                ft.TextButton(
+                    self.s["confirm"],
+                    on_click=lambda _: self._do_revoke_consent(dlg),
+                ),
+            ],
+        )
+        self.page.overlay.append(dlg)
+        dlg.open = True
+        self.page.update()
+
+    def _do_revoke_consent(self, dlg) -> None:
+        """Revoke consent, delete all local data, and restart to consent screen."""
+        dlg.open = False
+        self.page.overlay.remove(dlg)
+        try:
+            self._close_snackbar()
+            from main import _clear_consent, _remove_consent_file
+            _clear_consent()
+            _remove_consent_file()
+        except Exception as exc:
+            logger.exception("Consent revocation failed: %s", exc)
+        self._show_snack(self.s["consent_revoked"])
+        self.page.run_task(self._restart_to_consent)
+
+    async def _restart_to_consent(self) -> None:
+        """Reload the page to the consent screen after a short delay."""
+        await asyncio.sleep(1.5)
+        self.page.controls.clear()
+        from main import _show_consent_flow
+        _show_consent_flow(self.page)
+        self.page.update()
 
     async def _flash_button(self, btn: ft.FilledButton):
         """Briefly change button overlay to indicate press feedback."""

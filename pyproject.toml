@@ -1,6 +1,6 @@
 [project]
 name = "wol_app"
-version = "0.5.2"
+version = "0.6.0"
 description = "Wake-on-LAN Android app"
 requires-python = ">=3.12"
 

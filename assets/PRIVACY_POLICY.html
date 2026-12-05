@@ -12,8 +12,12 @@
   }
   h1 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 10px; }
   h2 { color: #80cbc4; margin-top: 30px; }
+  h3 { color: #80cbc4; }
   a { color: #64b5f6; }
-  strong { color: #e0e0e0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+  th { background: #1e1e1e; color: #90caf9; }
+  strong { color: #ffab91; }
   hr { border: none; border-top: 1px solid #333; margin: 30px 0; }
 </style>
 </head>
@@ -21,65 +25,108 @@
 
 <h1>Политика конфиденциальности / Privacy Policy</h1>
 
-<p><strong>Последнее обновление / Last updated: 25 июня 2026 г.</strong></p>
+<p><strong>Последнее обновление / Last updated: 5 декабря 2026 г.</strong></p>
 
 <hr>
 
 <h2>Русский</h2>
 
-<p><strong>WakeOnLAN</strong> не собирает, не хранит и не передаёт персональные данные.</p>
+<h3>1. Общие положения</h3>
 
-<ul>
-  <li><strong>Только локальное хранение</strong>: Имена устройств и MAC-адреса сохраняются в зашифрованном JSON-файле на вашем устройстве. Данные не покидают устройство.</li>
-  <li><strong>Сетевой трафик</strong>: Только UDP broadcast Wake-on-LAN пакеты в локальной сети. Данные не передаются на внешние серверы.</li>
-  <li><strong>Без аналитики, рекламы и трекинга</strong>: Никаких сторонних SDK, краш-репортов или систем аналитики.</li>
-  <li><strong>Без регистрации</strong>: Не требуется учётная запись или вход.</li>
-  <li><strong>Разрешения</strong>:
-    <ul>
-      <li><code>INTERNET</code> — для отправки UDP Wake-on-LAN пакетов. Данные не передаются на внешние серверы, только в локальную сеть.</li>
-      <li><code>ACCESS_NETWORK_STATE</code> — автоматически добавляется Flet для управления сетевым состоянием.</li>
-      <li><code>VIBRATE</code> — для тактильной обратной связи при отправке WOL-пакета (normal permission, предоставляется автоматически).</li>
-    </ul>
-  </li>
-</ul>
+<p>Настоящая Политика конфиденциальности определяет порядок обработки персональных данных пользователей мобильного приложения <strong>WakeOnLAN</strong> и действует в отношении всей информации, которую оператор может получить о Пользователе.</p>
 
-<p>Данные хранятся исключительно на устройстве Пользователя и удаляются при удалении приложения. Пользователь может удалить отдельные записи в любой момент через интерфейс приложения.</p>
+<p>Использование Приложения означает безоговорочное согласие Пользователя с настоящей Политикой (п. 1 ч. 1 ст. 6 152-ФЗ). В случае несогласия Пользователь должен прекратить использование Приложения.</p>
 
-<p><strong>Трансграничная передача не осуществляется.</strong> Приложение не передаёт персональные данные на территории иностранных государств, не использует зарубежные серверы и облачные сервисы для обработки или хранения данных.</p>
+<h3>2. Сведения об операторе</h3>
 
-<p>Продолжая использовать Приложение, Пользователь подтверждает согласие с настоящей Политикой (п. 1 ч. 1 ст. 6 152-ФЗ).</p>
+<table>
+  <tr><th>Поле</th><th>Значение</th></tr>
+  <tr><td>Наименование</td><td>IntelOut</td></tr>
+  <tr><td>Юридический адрес</td><td>Российская Федерация (публичная оферта, ст. 437 ГК РФ)</td></tr>
+  <tr><td>ИНН / ОГРН</td><td>Не применяется (физическое лицо — автор проекта)</td></tr>
+  <tr><td>Контактный email по ПД</td><td><a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></td></tr>
+  <tr><td>Репозиторий</td><td><a href="https://github.com/IntelOut/WakeOnLAN">github.com/IntelOut/WakeOnLAN</a></td></tr>
+  <tr><td>GitHub Issues</td><td><a href="https://github.com/IntelOut/WakeOnLAN/issues">github.com/IntelOut/WakeOnLAN/issues</a></td></tr>
+</table>
 
-<p><strong>Контакты</strong>: <a href="https://github.com/IntelOut/WakeOnLAN/issues">GitHub Issues</a></p>
+<h3>3. Цели обработки ПД</h3>
+<p>Приложение обрабатывает ПД исключительно для: обеспечения функциональности (отправка WOL), шифрования локальных данных, предотвращения случайного флуда. Обработка для маркетинга, аналитики или рекламы НЕ осуществляется.</p>
 
-<p>См. также: <a href="LICENSE">Лицензионное соглашение</a> | <a href="USER_AGREEMENT.md">Пользовательское соглашение</a></p>
+<h3>4. Правовые основания</h3>
+<p>п. 1 ч. 1 ст. 6 152-ФЗ (согласие), ст. 1286 ГК РФ (лицензионный договор), п. 2 ч. 1 ст. 6 152-ФЗ.</p>
+
+<h3>5. Состав обрабатываемых данных</h3>
+<p><strong>Категории субъектов:</strong> Пользователи Приложения (дееспособные физические лица).</p>
+<p><strong>Данные:</strong> MAC-адреса, имена устройств, порты (вводятся добровольно); HWID (SHA-256 хеш); соль шифрования (32 байта).</p>
+<p>Приложение НЕ обрабатывает ФИО, паспортные данные, адреса, геолокацию, биометрию, платёжные данные.</p>
+
+<h3>6. Способы обработки</h3>
+<p>Локальное AES-256-GCM шифрование, Keystore (аппаратная защита), только UDP broadcast в локальную сеть. Crash-лог — локально, без ПД.</p>
+<p><strong>Трансграничная передача не осуществляется.</strong></p>
+
+<h3>7. Сроки хранения</h3>
+<table>
+  <tr><th>Данные</th><th>Срок</th></tr>
+  <tr><td>Данные устройств</td><td>До удаления пользователем или удаления Приложения</td></tr>
+  <tr><td>HWID, соль</td><td>До удаления Приложения</td></tr>
+  <tr><td>Crash-log</td><td>До очистки пользователем</td></tr>
+</table>
+
+<h3>8. Права субъекта ПД</h3>
+<p>Пользователь имеет право на: получение информации, отзыв согласия, удаление данных, уточнение, обжалование.</p>
+<p><strong>Отзыв согласия:</strong> через Приложение (функция "Отозвать согласие") или удаление Приложения.</p>
+<p><strong>Контакты:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
+
+<h3>9. HWID</h3>
+<p>Производный идентификатор (SHA-256 хеш) используется исключительно для локального шифрования. Не передаётся, не позволяет идентифицировать пользователя.</p>
+
+<h3>10. Заключительные положения</h3>
+<p>См. также: <a href="https://intelout.ru/legal/LICENSE.html">Лицензионное соглашение</a> | <a href="https://intelout.ru/legal/USER_AGREEMENT.html">Пользовательское соглашение</a></p>
+<p><strong>Контакты:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
 
 <hr>
 
 <h2>English</h2>
 
-<p><strong>WakeOnLAN</strong> does not collect, store, or transmit personal data.</p>
+<h3>1. General Provisions</h3>
+<p>This Privacy Policy defines personal data processing procedures for users of the <strong>WakeOnLAN</strong> App. By using the App, the User unconditionally agrees to this Policy (clause 1, part 1, article 6 of 152-FZ).</p>
 
-<ul>
-  <li><strong>Local storage only</strong>: Device names and MAC addresses are stored in an encrypted local JSON file on your device. Data never leaves your device.</li>
-  <li><strong>Network traffic</strong>: Only UDP broadcast Wake-on-LAN magic packets on the local network. No data is sent to external servers.</li>
-  <li><strong>No analytics, no ads, no tracking</strong>: No third-party SDKs, crash reporters, or analytics.</li>
-  <li><strong>No account required</strong>: No registration, sign-in, or account creation.</li>
-  <li><strong>Permissions</strong>:
-    <ul>
-      <li><code>INTERNET</code> — for sending UDP Wake-on-LAN packets. Data is not sent to external servers, only to the local network.</li>
-      <li><code>ACCESS_NETWORK_STATE</code> — automatically added by Flet for network state management.</li>
-      <li><code>VIBRATE</code> — for haptic feedback when sending a WOL packet (normal permission, granted automatically).</li>
-    </ul>
-  </li>
-</ul>
+<h3>2. Operator Information</h3>
+<table>
+  <tr><th>Field</th><th>Value</th></tr>
+  <tr><td>Name</td><td>IntelOut</td></tr>
+  <tr><td>Legal Address</td><td>Russian Federation (public offer, Art. 437 Civil Code)</td></tr>
+  <tr><td>PD contact email</td><td><a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></td></tr>
+  <tr><td>Repository</td><td><a href="https://github.com/IntelOut/WakeOnLAN">github.com/IntelOut/WakeOnLAN</a></td></tr>
+</table>
 
-<p>Data remains solely on your device and is deleted upon app uninstallation. You can delete individual device entries at any time through the app interface.</p>
+<h3>3. Purposes</h3>
+<p>Solely for: App functionality (WOL sending), local data encryption, accidental flood prevention. No marketing, analytics, or advertising.</p>
 
-<p><strong>No cross-border data transfer.</strong> The App does not transfer personal data to foreign countries, does not use foreign servers or cloud services for data processing or storage.</p>
+<h3>4. Data Composition</h3>
+<p>MAC addresses, device names, ports (voluntary); HWID (SHA-256 hash); encryption salt (32 bytes). NOT processed: name, passport, geolocation, biometrics, payments.</p>
 
-<p><strong>Contact</strong>: <a href="https://github.com/IntelOut/WakeOnLAN/issues">GitHub Issues</a></p>
+<h3>5. Processing Methods</h3>
+<p>Local AES-256-GCM encryption, hardware-backed Keystore, UDP broadcast only on local network. Crash log — local, no PD.</p>
+<p><strong>No cross-border data transfer.</strong></p>
 
-<p>See also: <a href="LICENSE">License Agreement</a> | <a href="USER_AGREEMENT.md">User Agreement</a></p>
+<h3>6. Retention</h3>
+<table>
+  <tr><th>Data</th><th>Term</th></tr>
+  <tr><td>Device data</td><td>Until deleted by User or App uninstall</td></tr>
+  <tr><td>HWID, salt</td><td>Until App uninstall</td></tr>
+  <tr><td>Crash log</td><td>Until cleared by User</td></tr>
+</table>
+
+<h3>7. Subject Rights</h3>
+<p>Right to: information, withdraw consent, delete data, rectify, appeal. <strong>Consent withdrawal:</strong> via App ("Revoke Consent") or uninstall. <strong>Contact:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
+
+<h3>8. HWID</h3>
+<p>Derived identifier (SHA-256 hash) used exclusively for local encryption. Not transmitted, cannot identify the user.</p>
+
+<h3>9. Final Provisions</h3>
+<p>See also: <a href="https://intelout.ru/legal/LICENSE.html">License Agreement</a> | <a href="https://intelout.ru/legal/USER_AGREEMENT.html">User Agreement</a></p>
+<p><strong>Contact:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
 
 </body>
 </html>

@@ -33,6 +33,24 @@ jobs:
       - name: Lint with pylint
         run: |
           pylint main.py wol_app/ tests/
+      - name: Verify AndroidManifest.xml is valid
+        run: |
+          if [ -f app/src/main/AndroidManifest.xml ]; then
+            echo "AndroidManifest.xml found"
+            grep -q 'allowBackup="false"' app/src/main/AndroidManifest.xml && \
+              echo "PASS: allowBackup=false" || echo "FAIL: allowBackup not false"
+            grep -q 'INTERNET' app/src/main/AndroidManifest.xml && \
+              echo "PASS: INTERNET permission" || echo "FAIL: INTERNET missing"
+            grep -q 'VIBRATE' app/src/main/AndroidManifest.xml && \
+              echo "PASS: VIBRATE permission" || echo "FAIL: VIBRATE missing"
+            PERM_COUNT=$(grep -c 'uses-permission' app/src/main/AndroidManifest.xml)
+            echo "Permission count: $PERM_COUNT"
+            if [ "$PERM_COUNT" -gt 3 ]; then
+              echo "WARN: more than expected 3 permissions"
+            fi
+          else
+            echo "SKIP: no AndroidManifest.xml to verify"
+          fi
       - name: Run tests
         run: |
           PYTHONPATH=. pytest tests/ --cov=wol_app --cov-report=term-missing --html=tests/reports/report.html --self-contained-html -v

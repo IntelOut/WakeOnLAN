@@ -96,8 +96,10 @@ jobs:
           flet build apk --yes \
             --build-version ${{ steps.vars.outputs.version }} \
             --build-number ${{ steps.vars.outputs.build_number }} \
-            --org NetWolf \
+            --org com.netwolf \
             --project WakeOnLAN \
+            --android-min-sdk 26 \
+            --android-target-sdk 35 \
             --android-sign \
             --android-sign-keystore <(echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d) \
             --android-sign-store-password '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}' \
@@ -112,6 +114,38 @@ jobs:
           else
             echo "ERROR: No APK found in build/apk/"
             exit 1
+          fi
+
+      - name: AndroidManifest audit — verify allowBackup and permissions
+        run: |
+          APK=$(ls build/apk/*.apk 2>/dev/null | head -1)
+          if [ -n "$APK" ]; then
+            if command -v aapt2 &>/dev/null; then
+              aapt2 dump badging "$APK" 2>/dev/null | grep -E "uses-permission|allowBackup|application-label"
+            elif command -v aapt &>/dev/null; then
+              aapt dump badging "$APK" 2>/dev/null | grep -E "uses-permission|allowBackup|application-label"
+            else
+              PACKAGE=$(unzip -p "$APK" "AndroidManifest.xml" 2>/dev/null | strings)
+              echo "=== AndroidManifest strings ==="
+              echo "$PACKAGE"
+            fi
+            PACKAGE=$(unzip -p "$APK" "AndroidManifest.xml" 2>/dev/null | strings)
+            if echo "$PACKAGE" | grep -q "allowBackup=false"; then
+              echo "PASS: allowBackup=false found"
+            else
+              echo "FAIL: allowBackup not set to false"
+              exit 1
+            fi
+            for PERM in "INTERNET" "ACCESS_NETWORK_STATE" "VIBRATE"; do
+              if echo "$PACKAGE" | grep -q "$PERM"; then
+                echo "PASS: permission $PERM found"
+              else
+                echo "FAIL: permission $PERM missing"
+                exit 1
+              fi
+            done
+          else
+            echo "SKIP: no APK artifact for manifest audit"
           fi
 
       - name: Clean build cache
