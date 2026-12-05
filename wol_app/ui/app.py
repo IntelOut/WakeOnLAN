@@ -514,11 +514,17 @@ class WolApp:
         self.page.run_task(self.page.show_drawer)
 
     def _open_legal_drawer(self, path: str) -> None:
-        self.page.close_drawer()
-        self._open_legal(path)
+        self.page.run_task(self._close_drawer_then_open, path)
 
     def _revoke_from_drawer(self) -> None:
-        self.page.close_drawer()
+        self.page.run_task(self._close_drawer_then_revoke)
+
+    async def _close_drawer_then_open(self, path: str) -> None:
+        await self.page.close_drawer()
+        self._open_legal(path)
+
+    async def _close_drawer_then_revoke(self) -> None:
+        await self.page.close_drawer()
         self._confirm_revoke_consent()
 
     def _confirm_revoke_consent(self) -> None:
