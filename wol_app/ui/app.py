@@ -495,7 +495,7 @@ class WolApp:
         self.page.drawer = self._drawer
 
     def _open_drawer(self, _e) -> None:
-        self.page.show_drawer()
+        self.page.run_task(self.page.show_drawer)
 
     def _open_legal_drawer(self, path: str) -> None:
         self.page.close_drawer()
