@@ -21,6 +21,7 @@ Strings are localised via :data:`self.s` (EN/RU, switchable at runtime).
 
 import asyncio
 import logging
+import webbrowser
 
 import flet as ft
 
@@ -28,7 +29,7 @@ from wol_app import VERSION
 from wol_app.models import Device
 from wol_app.protocol import normalize_mac, send_wol, validate_mac
 from wol_app.storage import load_devices, save_devices
-from wol_app.strings import _detect_locale, get_strings
+from wol_app.strings import detect_locale, get_strings
 from wol_app.ui.widgets import build_device_card
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,25 @@ class WolApp:
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
         self._button_bg = self.page.theme.color_scheme.primary if self.page.theme else None
+        parts = self.s["legal_footer"].split("|")
+        self._legal_license_btn = ft.TextButton(
+            content=ft.Text(parts[0].strip() if len(parts) >= 1 else "", size=11, color=ft.Colors.GREY_500),
+            on_click=lambda _: self._open_legal("LICENSE"),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
+        )
+        self._legal_privacy_btn = ft.TextButton(
+            content=ft.Text(parts[1].strip() if len(parts) >= 2 else "", size=11, color=ft.Colors.GREY_500),
+            on_click=lambda _: self._open_legal("PRIVACY_POLICY.md"),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
+        )
+        self._legal_footer_container = ft.Container(
+            content=ft.Row([
+                self._legal_license_btn,
+                ft.Text("|", size=11, color=ft.Colors.GREY_500),
+                self._legal_privacy_btn,
+            ], alignment=ft.MainAxisAlignment.CENTER, spacing=2),
+            padding=ft.Padding.symmetric(vertical=4),
+        )
         self.mac = ft.TextField(
             label=self.s["mac"], hint_text=self.s["mac_hint"],
             prefix_icon=ft.Icons.WIFI, border_radius=12, expand=True,
@@ -320,13 +340,14 @@ class WolApp:
                         expand=True,
                         padding=ft.Padding(left=16, right=16, bottom=16),
                     ),
+                    self._legal_footer_container,
                 ], expand=True, spacing=0),
                 expand=True,
             ),
         )
 
     def _detect_current_locale(self) -> str:
-        return _detect_locale()
+        return detect_locale()
 
     def _on_locale_toggle(self, e):
         label = self._locale_btn.content
@@ -363,6 +384,10 @@ class WolApp:
         self._save_device_header.value = self.s["save_device"]
         self._empty_text.value = self.s["no_devices"]
         self._theme_icon_btn.tooltip = self.s["toggle_theme"]
+        parts = self.s["legal_footer"].split("|")
+        if len(parts) >= 2:
+            self._legal_license_btn.content.value = parts[0].strip()
+            self._legal_privacy_btn.content.value = parts[1].strip()
 
     async def _debounced_mac_format(self):
         """Debounced MAC validation: wait 100ms then update error state."""
@@ -411,6 +436,12 @@ class WolApp:
         )
         self.page.overlay.append(self._snackbar)
         self.page.update()
+
+    def _open_legal(self, path: str) -> None:
+        try:
+            webbrowser.open(f"https://intelout.ru/legal/{path}")
+        except OSError as exc:
+            logger.warning("Failed to open legal doc: %s", exc)
 
     async def _flash_button(self, btn: ft.FilledButton):
         """Briefly change button overlay to indicate press feedback."""

@@ -163,8 +163,6 @@ def decrypt(ciphertext: bytes, data_dir: str) -> bytes:
             return aesgcm.decrypt(nonce, body[1:], SCHEMA_VERSION)
         except InvalidTag:
             logger.debug("AAD decrypt failed, trying no-AAD fallback")
-        except Exception:
-            logger.debug("AAD decrypt failed with unexpected error, trying no-AAD fallback")
 
     try:
         return aesgcm.decrypt(nonce, body, None)

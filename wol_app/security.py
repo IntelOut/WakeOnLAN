@@ -22,7 +22,7 @@ _LOCKOUT_SECONDS = 60
 _COUNTER_FILE = ".decrypt_counter"
 
 _cache: dict[str, tuple[int, float, bool]] = {}
-_storage_backend: dict[str, object] | None = None
+_storage_backend = None
 
 
 def _counter_path(data_dir: str) -> str:
@@ -62,7 +62,7 @@ def _read_counter(data_dir: str) -> tuple[int, float]:
             if isinstance(raw, str):
                 parts = raw.split(",")
                 return int(parts[0]), float(parts[1])
-        except (ValueError, IndexError, KeyError) as exc:
+        except (ValueError, IndexError, AttributeError) as exc:
             logger.warning("Failed to read from storage backend: %s", exc)
     return _read_from_file(data_dir)
 
@@ -72,17 +72,17 @@ def _write_counter(data_dir: str, count: int, ts: float) -> None:
     value = f"{count},{ts}"
     if _storage_backend is not None:
         try:
-            _storage_backend["wol_decrypt_counter"] = value
-        except (KeyError, TypeError) as exc:
+            _storage_backend.set("wol_decrypt_counter", value)
+        except (AttributeError, TypeError) as exc:
             logger.warning("Failed to write to storage backend: %s", exc)
     _write_to_file(data_dir, count, ts)
 
 
-def set_storage_backend(backend: dict[str, object] | None) -> None:
+def set_storage_backend(backend) -> None:
     """Override the persistent storage backend.
 
-    The UI layer can pass ``page.client_storage`` (a dict-like object
-    whose values are rooted at the app namespace) so that the counter
+    The UI layer can pass ``page.client_storage`` (an object with
+    ``.get(key)`` and ``.set(key, value)`` methods) so that the counter
     survives app reinstall / cache-clearing.
 
     Pass ``None`` to restore file-based persistence.

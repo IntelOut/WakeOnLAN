@@ -16,7 +16,7 @@ _WINDOW_SECONDS = 60
 _COUNTER_FILE = ".wol_send_counter"
 
 _send_history: dict[str, deque[float]] = {}
-_storage_backend: dict[str, object] | None = None
+_storage_backend = None
 
 
 def _counter_path(data_dir: str) -> str:
@@ -45,11 +45,12 @@ def _write_to_file(data_dir: str, timestamps: list[float]) -> None:
         logger.error("Failed to write WOL rate-limit file: %s", exc)
 
 
-def set_storage_backend(backend: dict[str, object] | None) -> None:
+def set_storage_backend(backend) -> None:
     """Override the persistent storage backend for WOL send history.
 
-    The UI layer can pass ``page.client_storage`` (a dict-like object)
-    so that the send history survives app reinstall / cache-clearing.
+    The UI layer can pass ``page.client_storage`` (an object with
+    ``.get(key)`` and ``.set(key, value)`` methods) so that the send
+    history survives app reinstall / cache-clearing.
 
     Pass ``None`` to restore file-based persistence.
     """
@@ -97,6 +98,6 @@ def record_send(data_dir: str) -> None:
     _write_to_file(data_dir, serialized)
     if _storage_backend is not None:
         try:
-            _storage_backend["wol_send_history"] = ",".join(str(t) for t in serialized)
-        except (KeyError, TypeError) as exc:
+            _storage_backend.set("wol_send_history", ",".join(str(t) for t in serialized))
+        except (AttributeError, TypeError) as exc:
             logger.warning("Failed to write to storage backend: %s", exc)

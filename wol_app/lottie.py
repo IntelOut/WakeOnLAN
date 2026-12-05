@@ -177,6 +177,7 @@ class LottieContainer(ft.UserControl):
     is not available (e.g., on desktop).
 
     Parameters
+    ----------
     ***REMOVED******REMOVED******REMOVED***-
         animation_name: One of ``empty``, ``sending``, ``error``.
         width: Container width.
@@ -229,12 +230,21 @@ class LottieContainer(ft.UserControl):
             logger.warning("Unknown Lottie animation: %s, using fallback", self._name)
             return self._build_fallback()
         import json
+        import os
         lottie_json = json.dumps(lottie_data) if isinstance(lottie_data, dict) else lottie_data
         autoplay = "true" if self._autoplay else "false"
         loop = "true" if self._loop else "false"
+        lottie_js_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "lottie.min.js")
+        lottie_js = ""
+        try:
+            with open(lottie_js_path, encoding="utf-8") as f:
+                lottie_js = f.read()
+        except OSError as exc:
+            logger.warning("Failed to load lottie.min.js: %s, using fallback", exc)
+            return self._build_fallback()
         html = (
             "<!DOCTYPE html><html><head>"
-            '<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>'
+            f"<script>{lottie_js}</script>"
             "<style>body{margin:0;overflow:hidden;background:transparent;}"
             "#anim{width:100%;height:100%}</style></head>"
             "<body><div id='anim'></div><script>"

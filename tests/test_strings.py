@@ -94,3 +94,25 @@ class TestDetectLocale:
             patch.object(_locale, "setlocale", return_value="de_DE.UTF-8"),
         ):
             assert _detect_locale() == "en"
+
+    def test_android_russian_via_env(self):
+        mock_ctypes = MagicMock()
+        mock_ctypes.windll.kernel32.GetUserDefaultUILanguage.side_effect = AttributeError
+        with (
+            patch.object(sys, "platform", "android"),
+            patch.dict(sys.modules, {"ctypes": mock_ctypes}),
+            patch.object(_locale, "setlocale", return_value="C"),
+            patch("wol_app.strings.os.environ", {"LANG": "ru_RU.UTF-8"}),
+        ):
+            assert _detect_locale() == "ru"
+
+    def test_android_english_fallback(self):
+        mock_ctypes = MagicMock()
+        mock_ctypes.windll.kernel32.GetUserDefaultUILanguage.side_effect = AttributeError
+        with (
+            patch.object(sys, "platform", "android"),
+            patch.dict(sys.modules, {"ctypes": mock_ctypes}),
+            patch.object(_locale, "setlocale", return_value="C"),
+            patch("wol_app.strings.os.environ", {}),
+        ):
+            assert _detect_locale() == "en"

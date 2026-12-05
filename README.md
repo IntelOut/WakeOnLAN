@@ -6,7 +6,7 @@
 [![Test](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml/badge.svg)](https://github.com/IntelOut/WakeOnLAN/actions/workflows/test.yml)
 ***REMOVED***
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue?logo=python)](https://python.org)
-[![Flet](https://img.shields.io/badge/flet-%E2%89%A50.85.2-2ea44f)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/flet-%E2%89%A51.1.4-2ea44f)](https://flet.dev)
 
 ***REMOVED***
 

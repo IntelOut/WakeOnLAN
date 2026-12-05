@@ -10,10 +10,20 @@ Supported locales: ``en``, ``ru``.
 """
 
 import logging
+import os
+import sys
 
 logger = logging.getLogger(__name__)
 
 _EN: dict[str, str] = {
+    "accept": "Accept",
+    "accept_title": "User Agreement",
+    "accept_body": "By using this app, you agree to the\n"
+                   "License Agreement and Privacy Policy.",
+    "accept_license": "View License Agreement",
+    "accept_privacy": "View Privacy Policy",
+    "accept_error": "You must accept the agreement to use the app",
+
     "mac": "MAC address",
     "mac_hint": "XX:XX:XX:XX:XX:XX",
     "port": "Port",
@@ -56,9 +66,18 @@ _EN: dict[str, str] = {
                        "Use this only if decryption keeps failing and "
                        "you want to start fresh.",
     "data_reset": "Device data cleared",
+    "legal_footer": "License Agreement | Privacy Policy",
 }
 
 _RU: dict[str, str] = {
+    "accept": "Принять",
+    "accept_title": "Пользовательское соглашение",
+    "accept_body": "Используя приложение, вы соглашаетесь с\n"
+                   "Лицензионным соглашением и Политикой конфиденциальности.",
+    "accept_license": "Посмотреть лицензионное соглашение",
+    "accept_privacy": "Посмотреть политику конфиденциальности",
+    "accept_error": "Для использования приложения необходимо принять соглашение",
+
     "mac": "MAC-адрес",
     "mac_hint": "XX:XX:XX:XX:XX:XX",
     "port": "Порт",
@@ -101,6 +120,7 @@ _RU: dict[str, str] = {
                        "Используйте, только если расшифровка постоянно "
                        "ошибется и вы хотите начать заново.",
     "data_reset": "Данные устройств очищены",
+    "legal_footer": "Лицензионное соглашение | Политика конфиденциальности",
 }
 
 _TABLES: dict[str, dict[str, str]] = {
@@ -109,12 +129,17 @@ _TABLES: dict[str, dict[str, str]] = {
 }
 
 
+def detect_locale() -> str:
+    """Detect the system locale and return a supported locale code."""
+    return _detect_locale()
+
+
 def _detect_locale() -> str:
     """Detect the system locale and return a supported locale code."""
     try:
         import ctypes
 
-        windll = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        windll = ctypes.windll.kernel32
         raw = windll.GetUserDefaultUILanguage()
         import locale as _lc
         raw_locale = _lc.windows_locale.get(raw, "")
@@ -134,6 +159,15 @@ def _detect_locale() -> str:
                 return lang
     except (_lc.Error, ValueError, IndexError) as exc:
         logger.debug("Locale detection failed: %s", exc)
+
+    if sys.platform == "android":
+        for var in ("LANG", "LC_ALL", "LC_MESSAGES"):
+            val = os.environ.get(var, "")
+            if val:
+                lang = val.split(".")[0].split("_")[0].lower()
+                if lang in _TABLES:
+                    return lang
+
     return "en"
 
 

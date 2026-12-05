@@ -1,7 +1,15 @@
-# User Agreement / Пользовательское соглашение
+# Пользовательское соглашение / User Agreement
 
-The full License Agreement is located in the [LICENSE](LICENSE) file.
+**Последнее обновление / Last updated: 21 июня 2026 г.**
 
-Полный текст Лицензионного соглашения находится в файле [LICENSE](LICENSE).
+---
 
-**Last updated / Обновлено: 21 июня 2026 г.**
+## Русский
+
+Полный текст Лицензионного соглашения находится в файле [LICENSE](https://intelout.ru/legal/LICENSE).
+
+---
+
+## English
+
+The full License Agreement is located in the [LICENSE](https://intelout.ru/legal/LICENSE) file.
