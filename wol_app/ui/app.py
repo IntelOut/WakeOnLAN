@@ -366,6 +366,7 @@ class WolApp:
         self.s = get_strings(locale)
         label.value = locale.upper()
         self._rebuild_ui_labels()
+        self._build_drawer()
         self.page.run_task(self._refresh_async)
         self.page.update()
 
@@ -467,7 +468,7 @@ class WolApp:
                 ft.Container(
                     content=ft.Column([
                         ft.Container(height=16),
-                        ft.Icon(ft.Icons.SHIELD_OUTLINED, size=40, color=ft.Colors.INDIGO_ACCENT_200),
+                        ft.Image(src="project.png", width=56, height=56),
                         ft.Text(self.s["app_title"], size=22, weight=ft.FontWeight.W_700),
                         ft.Text(self.s["contact_operator"], size=11, color=ft.Colors.GREY_500),
                         ft.Divider(height=16),
