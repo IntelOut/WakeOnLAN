@@ -530,28 +530,28 @@ class WolApp:
     def _confirm_revoke_consent(self) -> None:
         """Show confirmation before revoking consent and deleting all data."""
         dlg: ft.AlertDialog = ft.AlertDialog(
+            modal=True,
             title=ft.Text(self.s["revoke_consent_title"], weight=ft.FontWeight.W_700),
             content=ft.Text(self.s["revoke_consent_body"]),
             actions=[
-                ft.TextButton(self.s["cancel"], on_click=lambda _: self._close_dlg(dlg)),
+                ft.TextButton(self.s["cancel"], on_click=lambda _: self._do_cancel_revoke(dlg)),
                 ft.TextButton(
                     self.s["confirm"],
                     on_click=lambda _: self._do_revoke_consent(dlg),
                 ),
             ],
+            on_dismiss=lambda _: None,
         )
-        self.page.overlay.append(dlg)
-        dlg.open = True
-        self.page.update()
+        self.page.show_dialog(dlg)
+
+    def _do_cancel_revoke(self, dlg) -> None:
+        self.page.close_dialog()
 
     def _do_revoke_consent(self, dlg) -> None:
         """Revoke consent, delete all local data, and restart to consent screen."""
-        dlg.open = False
-        self.page.update()
+        self.page.close_dialog()
         try:
             self._close_snackbar()
-            if dlg in self.page.overlay:
-                self.page.overlay.remove(dlg)
             from wol_app.consent import revoke_and_clean_data
             revoke_and_clean_data()
         except Exception as exc:
