@@ -47,9 +47,9 @@ class KeyStore:
             self._impl = _IosKeychain()
             logger.info("Using iOS Keychain backend")
         else:
-            logger.warning(
-                "Platform secure store unavailable — falling back to "
-                "filesystem storage under %s.  Key material is NOT hardware-protected.",
+            logger.info(
+                "Platform secure store unavailable — using filesystem storage "
+                "at %s (key material is NOT hardware-protected).",
                 os.path.join(data_dir, _KEYSTORE_DIR),
             )
             self._impl = _FileFallback(data_dir)
