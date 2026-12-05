@@ -1,12 +1,12 @@
 """Unit tests for Device model and AES-256-GCM encrypted storage."""
-
 import os
+from unittest.mock import patch
 
 import pytest
 
 from wol_app.models import Device
 from wol_app.security import record_failure
-from wol_app.storage import load_devices, save_devices
+from wol_app.storage import clear_data, load_devices, save_devices
 
 
 class TestDevice:
@@ -101,3 +101,42 @@ class TestStorage:
         assert os.path.exists(path)
         with open(path, "rb") as f:
             assert len(f.read()) > 0
+
+    def test_clear_data_removes_file(self, patched_storage):
+        save_devices([Device(name="Del", mac="AA:BB:CC:DD:EE:FF")])
+        path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
+        assert os.path.exists(path)
+        clear_data()
+        assert not os.path.exists(path)
+
+    def test_clear_data_no_file(self, patched_storage):
+        clear_data()  # should not raise
+
+    def test_clear_data_raises_permission_error(self, patched_storage):
+        save_devices([Device(name="Del", mac="AA:BB:CC:DD:EE:FF")])
+        path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
+        assert os.path.exists(path)
+        with patch("wol_app.storage.os.remove", side_effect=OSError("permission denied")):
+            with pytest.raises(PermissionError, match="Failed to clear"):
+                clear_data()
+
+    def test_load_devices_handles_json_decode_error(self, patched_storage):
+        path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
+        with open(path, "wb") as f:
+            f.write(b"not valid json after decrypt")
+        assert load_devices() == []
+
+    def test_load_devices_handles_value_error(self, patched_storage):
+        path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
+        with open(path, "wb") as f:
+            f.write(b"tooshort")  # < 13 bytes
+        assert load_devices() == []
+
+    def test_save_devices_raises_on_write_error(self, patched_storage):
+        devs = [Device(name="PC", mac="AA:BB:CC:DD:EE:FF")]
+        # Ensure salt exists first
+        from wol_app import crypto
+        crypto._load_or_generate_salt(os.environ["WOL_DATA_DIR"])
+        with patch("wol_app.storage.open", side_effect=OSError("disk full")):
+            with pytest.raises(PermissionError, match="Failed to write"):
+                save_devices(devs)

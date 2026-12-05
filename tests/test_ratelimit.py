@@ -1,5 +1,6 @@
 """Unit tests for WOL packet rate-limiting."""
 import os
+from unittest.mock import patch
 
 from wol_app import ratelimit
 
@@ -60,5 +61,56 @@ class TestCheckSendAllowed:
         ratelimit.set_storage_backend(backend)
         try:
             assert ratelimit._storage_backend is backend
+        finally:
+            ratelimit.set_storage_backend(None)
+
+    def test_read_from_file_corrupted(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        path = os.path.join(data_dir, ".wol_send_counter")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("not_a_float")
+        result = ratelimit._read_from_file(data_dir)
+        assert result == []
+
+    def test_read_from_file_os_error(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        with patch("builtins.open", side_effect=OSError("no access")):
+            result = ratelimit._read_from_file(data_dir)
+            assert result == []
+
+    def test_write_to_file_handles_os_error(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        with patch("builtins.open", side_effect=OSError("no space")):
+            ratelimit._write_to_file(data_dir, [1.0, 2.0])
+
+    def test_write_to_file_directory_error(self, patched_storage):
+        with patch("os.makedirs", side_effect=OSError("denied")):
+            ratelimit._write_to_file("/nonexistent/path", [1.0])
+
+    def test_storage_backend_set_on_record_send(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        class _FakeBackend:
+            data = {}
+            def get(self, key):
+                return self.data.get(key)
+            def set(self, key, value):
+                self.data[key] = value
+        ratelimit.set_storage_backend(_FakeBackend())
+        try:
+            ratelimit.record_send(data_dir)
+            assert "wol_send_history" in ratelimit._storage_backend.data
+        finally:
+            ratelimit.set_storage_backend(None)
+
+    def test_storage_backend_set_error_on_record_send(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        class _BadBackend:
+            def set(self, key, value):
+                raise TypeError("cannot persist")
+            def get(self, key):
+                return None
+        ratelimit.set_storage_backend(_BadBackend())
+        try:
+            ratelimit.record_send(data_dir)
         finally:
             ratelimit.set_storage_backend(None)
