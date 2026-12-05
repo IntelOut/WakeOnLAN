@@ -495,15 +495,14 @@ class WolApp:
         self.page.drawer = self._drawer
 
     def _open_drawer(self, _e) -> None:
-        self.page.open(self._drawer)
+        self.page.show_drawer()
 
     def _open_legal_drawer(self, path: str) -> None:
-        self.page.close(self._drawer)
+        self.page.close_drawer()
         self._open_legal(path)
 
     def _revoke_from_drawer(self) -> None:
-        self.page.close(self._drawer)
-        self._confirm_revoke_consent()
+        self.page.close_drawer()
         self._confirm_revoke_consent()
 
     def _confirm_revoke_consent(self) -> None:

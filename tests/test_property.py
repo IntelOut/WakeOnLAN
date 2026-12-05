@@ -5,7 +5,6 @@ Tests are skipped at collection if hypothesis is not installed.
 """
 # ruff: noqa: I001
 
-import os
 import tempfile
 
 import pytest
@@ -15,6 +14,7 @@ pytest.importorskip("hypothesis")
 from hypothesis import given, settings, strategies as st  # type: ignore[import-not-found]  # noqa: E402  # pylint: disable=wrong-import-position
 
 from wol_app.crypto import clear_key_cache, decrypt, encrypt  # noqa: E402  # pylint: disable=wrong-import-position
+from wol_app.crypto import _keystore as _crypto_keystore  # noqa: E402  # pylint: disable=wrong-import-position
 from wol_app.models import Device  # noqa: E402  # pylint: disable=wrong-import-position
 from wol_app.protocol import normalize_mac, validate_mac  # noqa: E402  # pylint: disable=wrong-import-position
 
@@ -53,9 +53,10 @@ def test_crypto_different_nonce(plaintext):
     """Two encryptions of the same data produce different ciphertexts."""
     with tempfile.TemporaryDirectory(prefix="wol_prop_") as tmp:
         ct1 = encrypt(plaintext, tmp)
-        os.remove(os.path.join(tmp, ".salt"))
-        os.remove(os.path.join(tmp, ".salt.backup"))
         clear_key_cache()
+        ks = _crypto_keystore(tmp)
+        ks.delete("salt")
+        ks.delete("salt.backup")
         ct2 = encrypt(plaintext, tmp)
         assert ct1 != ct2
 
