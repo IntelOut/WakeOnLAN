@@ -461,7 +461,7 @@ class WolApp:
 
     def _build_drawer(self) -> None:
         """Build the NavigationDrawer with legal links, contact, and consent revocation."""
-        self.page.drawer = ft.NavigationDrawer(
+        self._drawer = ft.NavigationDrawer(
             on_dismiss=lambda _: None,
             controls=[
                 ft.Container(height=12),
@@ -492,22 +492,18 @@ class WolApp:
                 ),
             ],
         )
+        self.page.overlay.append(self._drawer)
 
     def _open_drawer(self, _e) -> None:
-        if self.page.drawer:
-            self.page.drawer.open = True
-            self.page.update()
+        self.page.show_drawer(self._drawer)
 
     def _open_legal_drawer(self, path: str) -> None:
-        if self.page.drawer:
-            self.page.drawer.open = False
-            self.page.update()
+        self.page.close_drawer(self._drawer)
         self._open_legal(path)
 
     def _revoke_from_drawer(self) -> None:
-        if self.page.drawer:
-            self.page.drawer.open = False
-            self.page.update()
+        self.page.close_drawer(self._drawer)
+        self._confirm_revoke_consent()
         self._confirm_revoke_consent()
 
     def _confirm_revoke_consent(self) -> None:

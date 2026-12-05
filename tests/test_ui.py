@@ -176,14 +176,14 @@ class TestWolApp:
         page = _mock_page()
         app = WolApp(page)
         app._show_snack("hello")
-        assert len(page.overlay) == 1
+        assert len(page.overlay) == 2  # drawer + snack
 
     def test_show_snack_twice(self, patched_storage):
         page = _mock_page()
         app = WolApp(page)
         app._show_snack("first")
         app._show_snack("second")
-        assert len(page.overlay) == 1
+        assert len(page.overlay) == 2  # drawer + snack
 
     def test_empty_state_visible(self, patched_storage):
         page = _mock_page()
