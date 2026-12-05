@@ -529,33 +529,44 @@ class WolApp:
 
     def _confirm_revoke_consent(self) -> None:
         """Show confirmation before revoking consent and deleting all data."""
-        dlg: ft.AlertDialog = ft.AlertDialog(
+        self._revoke_dlg = ft.AlertDialog(
             modal=True,
             title=ft.Text(self.s["revoke_consent_title"], weight=ft.FontWeight.W_700),
             content=ft.Text(self.s["revoke_consent_body"]),
             actions=[
-                ft.TextButton(self.s["cancel"], on_click=lambda _: self._do_cancel_revoke(dlg)),
+                ft.TextButton(self.s["cancel"], on_click=lambda _: self._do_cancel_revoke()),
                 ft.TextButton(
                     self.s["confirm"],
-                    on_click=lambda _: self._do_revoke_consent(dlg),
+                    on_click=lambda _: self._do_revoke_consent(),
                 ),
             ],
-            on_dismiss=lambda _: None,
         )
-        self.page.show_dialog(dlg)
+        self.page.show_dialog(self._revoke_dlg)
 
-    def _do_cancel_revoke(self, dlg) -> None:
-        self.page.close_dialog()
+    def _do_cancel_revoke(self) -> None:
+        self._revoke_dlg.open = False
+        self.page.update()
 
-    def _do_revoke_consent(self, dlg) -> None:
-        """Revoke consent, delete all local data, and restart to consent screen."""
-        self.page.close_dialog()
+    def _do_revoke_consent(self) -> None:
+        self.page.run_task(self._do_revoke_async)
+
+    async def _do_revoke_async(self) -> None:
+        self._revoke_dlg.open = False
+        self.page.update()
+        await asyncio.sleep(0.05)
+        if self._revoke_dlg in self.page.overlay:
+            self.page.overlay.remove(self._revoke_dlg)
+        self.page.pop_dialog()
+        self.page.update()
+        await asyncio.sleep(0.15)
         try:
             self._close_snackbar()
             from wol_app.consent import revoke_and_clean_data
             revoke_and_clean_data()
         except Exception as exc:
             logger.exception("Consent revocation failed: %s", exc)
+            self._show_snack(f"Revoke error: {exc}", True)
+            return
         self._show_snack(self.s["consent_revoked"])
         self.page.run_task(self._restart_to_consent)
 
