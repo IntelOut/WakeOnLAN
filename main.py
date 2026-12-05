@@ -12,16 +12,14 @@ the app to the consent screen.
 """
 
 import logging
-import os
-import shutil
 import webbrowser
 
 import flet as ft
 
 from wol_app import ratelimit, security
+from wol_app.consent import check_accepted, write_accepted
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
-from wol_app.paths import data_dir
 from wol_app.strings import detect_locale, get_strings
 from wol_app.ui import WolApp
 
@@ -32,7 +30,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-_CONSENT_FILE = ".consent_accepted"
 _DOCS_BASE = "https://intelout.ru/legal/"
 
 
@@ -63,34 +60,10 @@ def main(page: ft.Page) -> None:
         ratelimit.set_storage_backend(page.client_storage)
 
     s = get_strings()
-    if not _check_accepted():
+    if not check_accepted():
         _show_consent_flow(page)
         return
     _start_app(page, s)
-
-
-def _check_accepted() -> bool:
-    path = os.path.join(data_dir(), _CONSENT_FILE)
-    return os.path.exists(path)
-
-
-def _write_accepted() -> None:
-    try:
-        os.makedirs(data_dir(), exist_ok=True)
-        with open(os.path.join(data_dir(), _CONSENT_FILE), "w", encoding="utf-8") as f:
-            f.write("1")
-    except OSError as exc:
-        logger.warning("Failed to persist consent: %s", exc)
-
-
-def _remove_consent_file() -> None:
-    """Remove the consent acceptance marker file."""
-    path = os.path.join(data_dir(), _CONSENT_FILE)
-    try:
-        if os.path.exists(path):
-            os.remove(path)
-    except OSError as exc:
-        logger.warning("Failed to remove consent file: %s", exc)
 
 
 def _show_consent_flow(page: ft.Page) -> None:
@@ -99,7 +72,7 @@ def _show_consent_flow(page: ft.Page) -> None:
 
     def _on_accept(_e) -> None:
         dlg.open = False
-        _write_accepted()
+        write_accepted()
         page.controls.clear()
         page.update()
         _start_app(page, s[0])
@@ -164,38 +137,6 @@ def _open_url(url: str) -> None:
         webbrowser.open(url)
     except OSError as exc:
         logger.warning("Failed to open URL %s: %s", url, exc)
-
-
-def _clear_consent() -> None:
-    """Delete consent marker file, all saved data, key material, and crash log."""
-    try:
-        _remove_consent_file()
-    except OSError as exc:
-        logger.warning("Failed to remove consent: %s", exc)
-    try:
-        from wol_app.storage import clear_data
-        clear_data()
-    except Exception as exc:
-        logger.warning("Failed to clear device data: %s", exc)
-    try:
-        from wol_app.crash import clear as clear_crash
-        clear_crash()
-    except Exception as exc:
-        logger.warning("Failed to clear crash log: %s", exc)
-    try:
-        from wol_app.hwid import _keystore
-        ks = _keystore()
-        ks.delete("hwid")
-        ks.delete("hwid.backup")
-    except Exception as exc:
-        logger.warning("Failed to clear HWID from keystore: %s", exc)
-    try:
-        d = data_dir()
-        keystore_dir = os.path.join(d, ".keystore")
-        if os.path.exists(keystore_dir):
-            shutil.rmtree(keystore_dir, ignore_errors=True)
-    except Exception as exc:
-        logger.warning("Failed to clean keystore dir: %s", exc)
 
 
 def _start_app(page: ft.Page, s: dict[str, str]) -> None:

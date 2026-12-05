@@ -547,12 +547,13 @@ class WolApp:
     def _do_revoke_consent(self, dlg) -> None:
         """Revoke consent, delete all local data, and restart to consent screen."""
         dlg.open = False
-        self.page.overlay.remove(dlg)
+        self.page.update()
         try:
             self._close_snackbar()
-            from main import _clear_consent, _remove_consent_file
-            _clear_consent()
-            _remove_consent_file()
+            if dlg in self.page.overlay:
+                self.page.overlay.remove(dlg)
+            from wol_app.consent import revoke_and_clean_data
+            revoke_and_clean_data()
         except Exception as exc:
             logger.exception("Consent revocation failed: %s", exc)
         self._show_snack(self.s["consent_revoked"])
