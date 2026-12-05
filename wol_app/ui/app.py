@@ -111,8 +111,11 @@ class WolApp:
         """Close *dlg*, popping it when it is the topmost open dialog."""
         dialogs = getattr(getattr(self.page, "_dialogs", None), "controls", None)
         if dlg.open and dialogs and dialogs[-1] is dlg:
-            self.page.pop_dialog()
-            return
+            try:
+                self.page.pop_dialog()
+                return
+            except Exception:
+                pass
         dlg.open = False
         try:
             dlg.update()

@@ -99,13 +99,13 @@ class LottieContainer(ft.Container):
             pass
 
     async def play(self):
-        """Start or restart the animation."""
+        """Start or restart the animation in a background task."""
         if self._native_fallback and self._icon_widget:
             self._anim_running = True
             if self._name == "empty":
-                await self._pulse_animation()
+                asyncio.create_task(self._pulse_animation())
             elif self._name == "error":
-                await self._shake_animation()
+                asyncio.create_task(self._shake_animation())
 
     def stop(self):
         """Stop the animation."""

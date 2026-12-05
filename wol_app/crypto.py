@@ -33,6 +33,7 @@ import threading
 import time
 
 from Crypto.Cipher import AES
+from Crypto.Hash import SHA256
 from Crypto.Protocol.KDF import PBKDF2
 
 from wol_app.hwid import get_stable_hwid
@@ -97,7 +98,7 @@ def derive_key(data_dir: str) -> bytes:
             if now - ts < _CACHE_TTL:
                 return key
     seed = get_stable_hwid()
-    derived = PBKDF2(seed.encode("utf-8"), salt, dkLen=32, count=100000, hmac_hash_module=None)  # type: ignore[arg-type]
+    derived = PBKDF2(seed, salt, dkLen=32, count=100000, hmac_hash_module=SHA256)
     with _CACHE_LOCK:
         _key_cache[cache_key] = (salt_digest, derived, now)
     return derived
