@@ -492,17 +492,17 @@ class WolApp:
                 ),
             ],
         )
-        self.page.overlay.append(self._drawer)
+        self.page.drawer = self._drawer
 
     def _open_drawer(self, _e) -> None:
-        self.page.show_drawer(self._drawer)
+        self.page.open(self._drawer)
 
     def _open_legal_drawer(self, path: str) -> None:
-        self.page.close_drawer(self._drawer)
+        self.page.close(self._drawer)
         self._open_legal(path)
 
     def _revoke_from_drawer(self) -> None:
-        self.page.close_drawer(self._drawer)
+        self.page.close(self._drawer)
         self._confirm_revoke_consent()
         self._confirm_revoke_consent()
 
