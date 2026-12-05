@@ -100,13 +100,14 @@ class WolApp:
                 ft.TextButton(self.s["close"], on_click=lambda _: self._close_dlg(dlg)),
             ],
         )
-        self.page.show_dialog(dlg)
+        self.page.overlay.append(dlg)
+        dlg.open = True
         self.page.update()
 
     def _clear_crash_and_close(self, dlg):
         """Clear the crash log file and close the dialog."""
         dlg.open = False
-        self.page.pop_dialog()
+        self.page.overlay.remove(dlg)
         self._crash_log = None
         try:
             from wol_app import crash
@@ -117,7 +118,7 @@ class WolApp:
     def _close_dlg(self, dlg):
         """Close the currently open dialog."""
         dlg.open = False
-        self.page.pop_dialog()
+        self.page.overlay.remove(dlg)
         self.page.update()
 
     async def _delete_device(self, mac: str):
@@ -133,13 +134,13 @@ class WolApp:
     def _on_delete_confirmed(self, dlg, mac: str):
         """Close the confirmation dialog and proceed with device deletion."""
         dlg.open = False
-        self.page.pop_dialog()
+        self.page.overlay.remove(dlg)
         self.page.run_task(self._delete_device, mac)
 
     def _confirm_reset_data(self, dlg):
         """Show confirmation before clearing all saved device data."""
         dlg.open = False
-        self.page.pop_dialog()
+        self.page.overlay.remove(dlg)
         confirm_dlg: ft.AlertDialog = ft.AlertDialog(
             title=ft.Text(self.s["reset_data_title"], weight=ft.FontWeight.W_700),
             content=ft.Text(self.s["reset_data_body"]),
@@ -157,7 +158,7 @@ class WolApp:
     def _do_reset_data(self, dlg):
         """Clear saved device data and refresh."""
         dlg.open = False
-        self.page.pop_dialog()
+        self.page.overlay.remove(dlg)
         try:
             from wol_app.storage import clear_data
             clear_data()
@@ -169,8 +170,7 @@ class WolApp:
 
     def _copy_to_clipboard(self, text: str):
         """Copy text to the system clipboard."""
-        if hasattr(self.page, "set_clipboard"):
-            self.page.set_clipboard(text)
+        self.page.set_clipboard(text)
         self._show_snack(self.s["copied"])
 
     def _haptic_feedback(self):
@@ -179,8 +179,7 @@ class WolApp:
         Falls back silently on platforms without vibration API.
         """
         try:
-            if hasattr(self.page, "window") and hasattr(self.page.window, "vibrate"):
-                self.page.window.vibrate(duration=50)
+            self.page.vibrate(duration=50) if hasattr(self.page, "vibrate") else None
         except Exception:
             pass
 
@@ -190,12 +189,12 @@ class WolApp:
         parts = self.s["legal_footer"].split("|")
         self._legal_license_btn = ft.TextButton(
             content=ft.Text(parts[0].strip() if len(parts) >= 1 else "", size=11, color=ft.Colors.GREY_500),
-            on_click=lambda _: self._open_legal("LICENSE"),
+            on_click=lambda _: self._open_legal("LICENSE.html"),
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
         )
         self._legal_privacy_btn = ft.TextButton(
             content=ft.Text(parts[1].strip() if len(parts) >= 2 else "", size=11, color=ft.Colors.GREY_500),
-            on_click=lambda _: self._open_legal("PRIVACY_POLICY.md"),
+            on_click=lambda _: self._open_legal("PRIVACY_POLICY.html"),
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2, vertical=0)),
         )
         self._legal_footer_container = ft.Container(
@@ -429,7 +428,7 @@ class WolApp:
         self._close_snackbar()
         self._snackbar = ft.SnackBar(
             content=ft.Text(msg, size=14),
-            bgcolor=ft.Colors.RED_ACCENT_700 if error else None,
+            bgcolor=ft.Colors.ERROR if error else None,
             duration=4000,
             open=True,
             behavior=ft.SnackBarBehavior.FLOATING,
@@ -447,11 +446,7 @@ class WolApp:
         """Briefly change button overlay to indicate press feedback."""
         assert btn.style is not None
         original = btn.style.overlay_color
-        btn.style.overlay_color = (
-            ft.Colors.with_opacity(0.24, ft.Colors.ON_PRIMARY)
-            if hasattr(ft.Colors, "with_opacity")
-            else "#40FFFFFF"
-        )
+        btn.style.overlay_color = "#40FFFFFF"
         self.page.update()
         await asyncio.sleep(0.15)
         btn.style.overlay_color = original
@@ -571,7 +566,8 @@ class WolApp:
                 ),
             ],
         )
-        self.page.show_dialog(dlg)
+        self.page.overlay.append(dlg)
+        dlg.open = True
         self.page.update()
 
     async def _refresh_async(self):

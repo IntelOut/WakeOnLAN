@@ -272,7 +272,7 @@ class LottieContainer(ft.UserControl):
 
     def _build_fallback(self):
         icon_map = {"empty": ft.Icons.DEVICES_OTHER_OUTLINED, "sending": ft.Icons.POWER_SETTINGS_NEW, "error": ft.Icons.ERROR_OUTLINE}
-        color_map = {"empty": ft.Colors.GREY_400, "sending": ft.Colors.INDIGO_ACCENT_200, "error": ft.Colors.RED_ACCENT_400}
+        color_map = {"empty": ft.Colors.GREY_400, "sending": ft.Colors.INDIGO, "error": ft.Colors.ERROR}
 
         icon = icon_map.get(self._name, ft.Icons.HELP_OUTLINE)
         color = color_map.get(self._name, ft.Colors.GREY_400)

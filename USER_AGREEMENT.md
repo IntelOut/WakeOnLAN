@@ -6,10 +6,10 @@
 
 ## Русский
 
-Полный текст Лицензионного соглашения находится в файле [LICENSE](https://intelout.ru/legal/LICENSE).
+Полный текст Лицензионного соглашения находится в файле [LICENSE](https://intelout.ru/legal/LICENSE.html).
 
 ---
 
 ## English
 
-The full License Agreement is located in the [LICENSE](https://intelout.ru/legal/LICENSE) file.
+The full License Agreement is located in the [LICENSE](https://intelout.ru/legal/LICENSE.html) file.

@@ -25,7 +25,7 @@
 
 **Контакты**: [GitHub Issues](https://github.com/IntelOut/WakeOnLAN/issues)
 
-См. также: [Лицензионное соглашение](https://intelout.ru/legal/LICENSE) | [Пользовательское соглашение](https://intelout.ru/legal/USER_AGREEMENT.md)
+См. также: [Лицензионное соглашение](https://intelout.ru/legal/LICENSE.html) | [Пользовательское соглашение](https://intelout.ru/legal/USER_AGREEMENT.html)
 
 ---
 
@@ -48,4 +48,4 @@ Data remains solely on your device and is deleted upon app uninstallation. You c
 
 **Contact**: [GitHub Issues](https://github.com/IntelOut/WakeOnLAN/issues)
 
-See also: [License Agreement](https://intelout.ru/legal/LICENSE) | [User Agreement](https://intelout.ru/legal/USER_AGREEMENT.md)
+See also: [License Agreement](https://intelout.ru/legal/LICENSE.html) | [User Agreement](https://intelout.ru/legal/USER_AGREEMENT.html)

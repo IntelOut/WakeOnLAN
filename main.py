@@ -9,6 +9,7 @@ the :class:`~wol_app.ui.WolApp` controller.
 
 import logging
 import os
+import webbrowser
 
 import flet as ft
 
@@ -16,7 +17,7 @@ from wol_app import ratelimit, security
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
 from wol_app.paths import data_dir
-from wol_app.strings import get_strings
+from wol_app.strings import detect_locale, get_strings
 from wol_app.ui import WolApp
 
 logging.basicConfig(
@@ -27,11 +28,30 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 _CONSENT_FILE = ".consent_accepted"
+_DOCS_BASE = "https://intelout.ru/legal/"
 
 
-def main(page: ft.Page):
+def _set_window_size(page: ft.Page) -> None:
+    if page.platform not in (
+        ft.PagePlatform.WINDOWS,
+        ft.PagePlatform.MACOS,
+        ft.PagePlatform.LINUX,
+    ):
+        return
+    page.window.width = 420
+    page.window.height = 720
+    page.window.min_width = 360
+    page.window.min_height = 500
+
+
+def main(page: ft.Page) -> None:
     """Configure the page and launch the WolApp UI."""
     setup_crash_handler()
+
+    page.title = "WakeOnLAN"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.padding = 0
+    _set_window_size(page)
 
     if hasattr(page, "client_storage"):
         security.set_storage_backend(page.client_storage)
@@ -39,15 +59,8 @@ def main(page: ft.Page):
 
     s = get_strings()
     if not _check_accepted():
-        page.title = "WakeOnLAN"
-        page.theme_mode = ft.ThemeMode.DARK
-        page.padding = 0
-        dlg = _build_accept_dialog(page, s)
-        page.show_dialog(dlg)
-        dlg.open = True
-        page.update()
+        _show_consent_flow(page)
         return
-
     _start_app(page, s)
 
 
@@ -65,51 +78,75 @@ def _write_accepted() -> None:
         logger.warning("Failed to persist consent: %s", exc)
 
 
-def _build_accept_dialog(page: ft.Page, s: dict[str, str]) -> ft.AlertDialog:
-    """Return a modal consent dialog that calls _start_app on accept."""
-    import webbrowser
+def _show_consent_flow(page: ft.Page) -> None:
+    s = [get_strings(detect_locale())]
+    locale = [detect_locale()]
 
-    _docs_base = "https://intelout.ru/legal/"
-
-    def _open_url(url: str) -> None:
-        try:
-            webbrowser.open(url)
-        except OSError as exc:
-            logger.warning("Failed to open URL %s: %s", url, exc)
-
-    def _on_accept(e) -> None:
+    def _on_accept(_e) -> None:
         dlg.open = False
         _write_accepted()
         page.controls.clear()
         page.update()
-        _start_app(page, s)
+        _start_app(page, s[0])
 
+    def _toggle_locale(_e) -> None:
+        locale[0] = "ru" if locale[0] == "en" else "en"
+        s[0] = get_strings(locale[0])
+        dlg.title = ft.Text(s[0]["accept_title"], weight=ft.FontWeight.W_700)
+        dlg.content = _dialog_content(s[0])
+        dlg.actions = [ft.TextButton(s[0]["accept"], on_click=_on_accept)]
+        locale_text.value = locale[0].upper()
+        page.update()
+
+    locale_text = ft.Text(locale[0].upper(), size=14)
+    locale_btn = ft.TextButton(
+        content=locale_text,
+        on_click=_toggle_locale,
+        style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4, vertical=0)),
+    )
     dlg = ft.AlertDialog(
         modal=True,
-        title=ft.Text(s["accept_title"], weight=ft.FontWeight.W_700),
-        content=ft.Column([
-            ft.Text(s["accept_body"], size=14),
-            ft.Divider(height=8),
-            ft.TextButton(
-                content=ft.Text(s["accept_license"], size=13, color=ft.Colors.INDIGO),
-                on_click=lambda _: _open_url(_docs_base + "LICENSE"),
-                style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
-            ),
-            ft.TextButton(
-                content=ft.Text(s["accept_privacy"], size=13, color=ft.Colors.INDIGO),
-                on_click=lambda _: _open_url(_docs_base + "PRIVACY_POLICY.md"),
-                style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
-            ),
-        ], tight=True, spacing=4),
-        actions=[
-            ft.TextButton(
-                s["accept"],
-                on_click=_on_accept,
-            ),
-        ],
+        title=ft.Text(s[0]["accept_title"], weight=ft.FontWeight.W_700),
+        content=_dialog_content(s[0]),
+        actions=[ft.TextButton(s[0]["accept"], on_click=_on_accept)],
         actions_alignment=ft.MainAxisAlignment.END,
     )
-    return dlg
+    page.add(
+        ft.Container(
+            ft.Column([
+                ft.Row([locale_btn], alignment=ft.MainAxisAlignment.END),
+                ft.Container(expand=True),
+            ], expand=True, spacing=0),
+            expand=True,
+        )
+    )
+    page.show_dialog(dlg)
+    dlg.open = True
+    page.update()
+
+
+def _dialog_content(s: dict[str, str]) -> ft.Column:
+    return ft.Column([
+        ft.Text(s["accept_body"], size=14),
+        ft.Divider(height=8),
+        ft.TextButton(
+            content=ft.Text(s["accept_license"], size=13, color=ft.Colors.INDIGO),
+            on_click=lambda _: _open_url(_DOCS_BASE + "LICENSE.html"),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
+        ),
+        ft.TextButton(
+            content=ft.Text(s["accept_privacy"], size=13, color=ft.Colors.INDIGO),
+            on_click=lambda _: _open_url(_DOCS_BASE + "PRIVACY_POLICY.html"),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
+        ),
+    ], tight=True, spacing=4)
+
+
+def _open_url(url: str) -> None:
+    try:
+        webbrowser.open(url)
+    except OSError as exc:
+        logger.warning("Failed to open URL %s: %s", url, exc)
 
 
 def _start_app(page: ft.Page, s: dict[str, str]) -> None:
@@ -125,20 +162,13 @@ def _start_app(page: ft.Page, s: dict[str, str]) -> None:
     )
     page.dark_theme = ft.Theme(
         color_scheme=ft.ColorScheme(
-            primary=ft.Colors.INDIGO_ACCENT_200,
-            secondary=ft.Colors.TEAL_ACCENT_200,
+            primary=ft.Colors.INDIGO,
+            secondary=ft.Colors.TEAL,
         ),
         use_material3=True,
     )
-
-    if page.platform == ft.PagePlatform.WINDOWS:
-        page.window.width = 420
-        page.window.height = 720
-        page.window.min_width = 360
-        page.window.min_height = 500
-
     WolApp(page, read_crash())
 
 
 if __name__ == "__main__":
-    ft.run(main=main, name="WakeOnLAN")
+    ft.run(main=main, name="WakeOnLAN", assets_dir="assets")

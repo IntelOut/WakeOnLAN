@@ -96,6 +96,7 @@ jobs:
             --build-number ${{ steps.vars.outputs.build_number }} \
             --org NetWolf \
             --project WakeOnLAN \
+            --android-min-sdk 26 \
             --android-sign \
             --android-sign-keystore <(echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d) \
             --android-sign-store-password '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}' \
