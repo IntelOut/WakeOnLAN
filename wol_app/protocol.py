@@ -34,7 +34,7 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
     """
     if not mac_address.strip():
         return (False, "MAC address is empty")
-    if not (1 <= port <= 65535):
+    if not 1 <= port <= 65535:
         return (False, f"Invalid port: {port}")
     mac_bytes = bytes.fromhex(mac_address.replace(":", "").replace("-", ""))
     packet = b"\xff" * 6 + mac_bytes * 16
@@ -44,10 +44,7 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             for _ in range(_SEND_COUNT):
-                try:
-                    sock.sendto(packet, (ip.strip(), port))
-                except OSError:
-                    raise
+                sock.sendto(packet, (ip.strip(), port))
 
     try:
         await asyncio.wait_for(loop.run_in_executor(None, _send), timeout=10)

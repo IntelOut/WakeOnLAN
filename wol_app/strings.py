@@ -196,7 +196,7 @@ def _detect_locale(page=None) -> str:
     try:
         import ctypes
 
-        windll = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        windll = ctypes.windll.kernel32
         raw = windll.GetUserDefaultUILanguage()
         import locale as _lc
         raw_locale = _lc.windows_locale.get(raw, "")

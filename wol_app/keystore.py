@@ -88,11 +88,10 @@ def _wrap_with_passphrase(material: bytes) -> bytes:
     key = _PASSPHRASE_KEY_CTX
     if key is None:
         return material
-    import os as _os
 
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     aesgcm = AESGCM(key)
-    nonce = _os.urandom(12)
+    nonce = os.urandom(12)
     return nonce + aesgcm.encrypt(nonce, material, b"passphrase")
 
 
@@ -309,7 +308,6 @@ class _AndroidKeystore(_Backend):
         if self._jnius is None or self._key_store is None:
             return self._ensure_fallback().load(name)
 
-        alias = f"wol_{name}"
         p = os.path.join(self._data_dir, _KEYSTORE_DIR, f"{name}.json")
         if not os.path.exists(p):
             return None
@@ -317,7 +315,6 @@ class _AndroidKeystore(_Backend):
         try:
             with open(p, encoding="utf-8") as f:
                 payload = json.load(f)
-            # Detect legacy _FileFallback format (pre-hardware-backed)
             if "iv" not in payload and "value" in payload:
                 logger.debug("Legacy keystore format detected for %s", name)
                 wrapped = base64.b64decode(payload["value"])
@@ -328,7 +325,12 @@ class _AndroidKeystore(_Backend):
             logger.warning("Failed to read keystore entry %s: %s", name, exc)
             return None
 
+        return self._decrypt_android_keystore(f"wol_{name}", iv, ct)
+
+    def _decrypt_android_keystore(self, alias: str, iv: bytes, ct: bytes) -> bytes | None:
         jnius = self._jnius
+        if jnius is None:
+            return None
         cipher_class = jnius.autoclass("javax.crypto.Cipher")
         gcm_spec_class = jnius.autoclass("javax.crypto.spec.GCMParameterSpec")
         secret_key = self._key_store.getKey(alias, None)
@@ -342,7 +344,7 @@ class _AndroidKeystore(_Backend):
             result = cipher.doFinal(ct.tolist() if hasattr(ct, 'tolist') else ct)
             return bytes(result) if result else b""
         except Exception as exc:
-            logger.warning("Android KeyStore decrypt failed for %s: %s", name, exc)
+            logger.warning("Android KeyStore decrypt failed for %s: %s", alias, exc)
             return None
 
     def delete(self, name: str) -> None:

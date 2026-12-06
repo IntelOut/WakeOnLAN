@@ -207,7 +207,8 @@ class WolApp:
 
     def _build_ui(self):
         """Construct all UI controls and add them to the page."""
-        self._button_bg = self.page.theme.color_scheme.primary if self.page.theme else None
+        theme = self.page.theme
+        self._button_bg = theme.color_scheme.primary if theme and theme.color_scheme else None
         parts = self.s["legal_footer"].split("|")
         self._legal_license_btn = ft.TextButton(
             content=ft.Text(parts[0].strip() if len(parts) >= 1 else "", size=11, color=ft.Colors.GREY_500),
@@ -381,6 +382,7 @@ class WolApp:
 
     def _on_locale_toggle(self, e):
         label = self._locale_btn.content
+        assert isinstance(label, ft.Text)
         current = label.value if label else "EN"
         locale = "ru" if current == "EN" else "en"
         self.s = get_strings(locale)
@@ -417,14 +419,18 @@ class WolApp:
         self._theme_icon_btn.tooltip = self.s["toggle_theme"]
         parts = self.s["legal_footer"].split("|")
         if len(parts) >= 2:
-            self._legal_license_btn.content.value = parts[0].strip()
-            self._legal_privacy_btn.content.value = parts[1].strip()
+            license_content = self._legal_license_btn.content
+            privacy_content = self._legal_privacy_btn.content
+            if isinstance(license_content, ft.Text):
+                license_content.value = parts[0].strip()
+            if isinstance(privacy_content, ft.Text):
+                privacy_content.value = parts[1].strip()
 
     async def _debounced_mac_format(self):
         """Debounced MAC validation: wait 100ms then update error state."""
         await asyncio.sleep(0.1)
         current = self.mac.value or ""
-        self.mac.error_text = None if not current.strip() or validate_mac(current) else self.s["invalid_mac"]
+        self.mac.error_text = None if not current.strip() or validate_mac(current) else self.s["invalid_mac"]  # type: ignore[attr-defined]
         self.page.update()
 
     def _on_mac_change(self, e):
@@ -435,7 +441,7 @@ class WolApp:
             formatted = ":".join(cleaned[i:i+2].upper() for i in range(0, 12, 2))
             if formatted != raw:
                 self.mac.value = formatted
-                self.mac.error_text = None if validate_mac(formatted) else self.s["invalid_mac"]
+                self.mac.error_text = None if validate_mac(formatted) else self.s["invalid_mac"]  # type: ignore[attr-defined]
                 self.page.update()
                 return
         if self._mac_debounce_task:
@@ -769,7 +775,7 @@ class WolApp:
     def _clear_form(self):
         """Reset all form fields and exit editing mode."""
         self.mac.value = ""
-        self.mac.error_text = None
+        self.mac.error_text = None  # type: ignore[attr-defined]
         self.port.value = "9"
         self.name.value = ""
         self._editing = -1
