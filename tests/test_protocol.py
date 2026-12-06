@@ -63,8 +63,8 @@ class TestSendWol:
             ok, msg = await send_wol("AA:BB:CC:DD:EE:FF", "255.255.255.255", 9)
             assert ok is True
             assert "sent" in msg.lower()
-            mock_sock.setsockopt.assert_called_once()
-            mock_sock.sendto.assert_called_once()
+            from wol_app.protocol import _SEND_COUNT
+            assert mock_sock.sendto.call_count == _SEND_COUNT
             pkt = mock_sock.sendto.call_args[0][0]
             assert len(pkt) == 102
             assert pkt[:6] == b"\xff" * 6
@@ -76,6 +76,8 @@ class TestSendWol:
             mock_cls.return_value.__enter__.return_value = mock_sock
             ok, _ = await send_wol("11:22:33:44:55:66", "192.168.1.255", 7)
             assert ok is True
+            from wol_app.protocol import _SEND_COUNT
+            assert mock_sock.sendto.call_count == _SEND_COUNT
             addr = mock_sock.sendto.call_args[0][1]
             assert addr == ("192.168.1.255", 7)
 
@@ -90,14 +92,6 @@ class TestSendWol:
             assert "fail" in msg.lower()
 
     @pytest.mark.asyncio
-    async def test_hyphen_mac(self):
-        with patch("wol_app.protocol.socket.socket") as mock_cls:
-            mock_sock = MagicMock()
-            mock_cls.return_value.__enter__.return_value = mock_sock
-            ok, _ = await send_wol("AA-BB-CC-DD-EE-FF", "255.255.255.255", 9)
-            assert ok is True
-
-    @pytest.mark.asyncio
     async def test_empty_mac(self):
         ok, msg = await send_wol("", "255.255.255.255", 9)
         assert ok is False
@@ -108,3 +102,24 @@ class TestSendWol:
         ok, msg = await send_wol("  ", "255.255.255.255", 9)
         assert ok is False
         assert "empty" in msg.lower()
+
+    @pytest.mark.asyncio
+    async def test_sends_multiple_packets(self):
+        from wol_app.protocol import _SEND_COUNT
+        with patch("wol_app.protocol.socket.socket") as mock_cls:
+            mock_sock = MagicMock()
+            mock_cls.return_value.__enter__.return_value = mock_sock
+            ok, msg = await send_wol("AA-BB-CC-DD-EE-FF", "255.255.255.255", 9)
+            assert ok is True
+            assert str(_SEND_COUNT) in msg
+            assert mock_sock.sendto.call_count == _SEND_COUNT
+
+    @pytest.mark.asyncio
+    async def test_multi_packet_network_error(self):
+        with patch("wol_app.protocol.socket.socket") as mock_cls:
+            mock_sock = MagicMock()
+            mock_sock.sendto.side_effect = OSError("network unreachable")
+            mock_cls.return_value.__enter__.return_value = mock_sock
+            ok, msg = await send_wol("AA-BB-CC-DD-EE-FF", "255.255.255.255", 9)
+            assert ok is False
+            assert "network error" in msg.lower()

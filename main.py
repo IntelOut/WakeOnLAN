@@ -9,9 +9,17 @@ the :class:`~wol_app.ui.WolApp` controller.
 Consent revocation is available from the app UI and deletes all
 local data, key material, and the consent marker, then restarts
 the app to the consent screen.
+
+Optional passphrase support
+---------------------------
+Set the environment variable ``WOL_PASSPHRASE`` to encrypt salt/HWID
+material with an additional AES-256-GCM layer derived from the passphrase.
+This works on any platform, including desktop, and protects key material
+at rest on the filesystem.
 """
 
 import logging
+import os
 import webbrowser
 
 import flet as ft
@@ -20,6 +28,7 @@ from wol_app import ratelimit, security
 from wol_app.consent import check_accepted, write_accepted
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
+from wol_app.keystore import set_passphrase
 from wol_app.strings import detect_locale, get_strings
 from wol_app.ui import WolApp
 
@@ -50,6 +59,11 @@ def main(page: ft.Page) -> None:
     """Configure the page and launch the WolApp UI."""
     setup_crash_handler()
 
+    passphrase = os.environ.get("WOL_PASSPHRASE")
+    if passphrase:
+        set_passphrase(passphrase)
+    os.environ.pop("WOL_PASSPHRASE", None)
+
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.DARK
     page.padding = 0
@@ -59,7 +73,7 @@ def main(page: ft.Page) -> None:
         security.set_storage_backend(page.client_storage)
         ratelimit.set_storage_backend(page.client_storage)
 
-    s = get_strings()
+    s = get_strings(page=page)
     if not check_accepted():
         _show_consent_flow(page)
         return
@@ -67,7 +81,7 @@ def main(page: ft.Page) -> None:
 
 
 def _show_consent_flow(page: ft.Page) -> None:
-    s = [get_strings(detect_locale())]
+    s = [get_strings(detect_locale(page))]
     locale = [detect_locale()]
 
     def _on_accept(_e) -> None:

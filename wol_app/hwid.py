@@ -146,7 +146,24 @@ def _ios_identifier_for_vendor() -> str | None:
 
 
 def _collect_system_seed() -> str:
-    """Collect platform-specific stable identifiers as a seed string."""
+    """Collect platform-specific stable identifiers as a seed string.
+
+    Priority order (higher = more stable):
+    1. Platform-specific hardware IDs (MachineGUID, IOPlatformUUID,
+       machine-id, Android ID, iOS identifierForVendor)
+    2. sys.platform + platform.machine()
+    3. uuid.getnode() (MAC address — only when not randomised)
+    4. socket.gethostname() (fallback, volatile)
+
+    .. note::
+        The first call to :func:`get_stable_hwid` caches the result.
+        Subsequent calls return the cached value, making the HWID
+        stable even if the underlying seed changes. If the .keystore
+        directory is deleted, the HWID is re-derived, which will
+        produce a *different* key — existing encrypted data becomes
+        permanently undecryptable.  See the "Reset data" option in
+        the app UI.
+    """
     parts: list[str] = []
 
     system = platform.system()

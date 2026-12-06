@@ -11,6 +11,8 @@ from wol_app.keystore import (
     _Backend,
     _FileFallback,
     _IosKeychain,
+    get_passphrase_active,
+    set_passphrase,
 )
 
 # ── FileFallback tests ─────────────────────────────────────────────────────
@@ -221,3 +223,114 @@ class TestKeyStorePlatformSelection:
         with patch("wol_app.keystore.sys.platform", "win32"):
             ks = KeyStore("/tmp")
             assert isinstance(ks._impl, _FileFallback)
+
+
+class TestPassphraseMode:
+    """Tests for optional passphrase encryption at rest."""
+
+    @pytest.fixture(autouse=True)
+    def _clear_passphrase(self):
+        set_passphrase(None)
+        yield
+        set_passphrase(None)
+
+    def test_set_and_clear(self, tmp_dir):
+        set_passphrase("hunter2")
+        assert get_passphrase_active()
+        set_passphrase(None)
+        assert not get_passphrase_active()
+
+    def test_passphrase_protects_disk_data(self, tmp_dir):
+        set_passphrase("mysecret")
+        ks1 = KeyStore(tmp_dir)
+        ks1.store("key", b"sensitive_data")
+        set_passphrase(None)
+
+        ks2 = KeyStore(tmp_dir)
+        raw = ks2.load("key")
+        assert raw != b"sensitive_data"
+
+    def test_passphrase_roundtrip(self, tmp_dir):
+        set_passphrase("mysecret")
+        ks1 = KeyStore(tmp_dir)
+        ks1.store("key", b"sensitive_data")
+        set_passphrase("mysecret")
+        ks2 = KeyStore(tmp_dir)
+        assert ks2.load("key") == b"sensitive_data"
+
+    def test_passphrase_wrong_returns_ciphertext(self, tmp_dir):
+        set_passphrase("first")
+        ks1 = KeyStore(tmp_dir)
+        ks1.store("key", b"data")
+        set_passphrase("second")
+
+        ks2 = KeyStore(tmp_dir)
+        result = ks2.load("key")
+        assert result is not None and result != b"data"
+
+    def test_no_passphrase_backward_compat(self, tmp_dir):
+        set_passphrase(None)
+        ks = KeyStore(tmp_dir)
+        ks.store("key", b"plain")
+        set_passphrase("newpwd")
+        ks2 = KeyStore(tmp_dir)
+        assert ks2.load("key") == b"plain"
+
+    def test_deterministic_passphrase(self, tmp_dir):
+        set_passphrase("same")
+        KeyStore(tmp_dir).store("k", b"v1")
+        set_passphrase("same")
+        v = KeyStore(tmp_dir).load("k")
+        assert v == b"v1"
+
+    def test_passphrase_empty_string(self, tmp_dir):
+        set_passphrase("")
+        assert get_passphrase_active()
+
+
+class TestAndroidHardwareBacked:
+    """Tests that _AndroidKeystore reports hardware-backed when jnius works."""
+
+    def test_android_hardware_backed_true(self, tmp_dir):
+        with patch.object(
+            _AndroidKeystore, "_try_init_jnius",
+            lambda self: setattr(self, "_hardware_backed", True),
+        ):
+            ks = _AndroidKeystore(tmp_dir)
+            assert ks.is_hardware_backed()
+
+    def test_android_jnius_import_error_fallback(self, tmp_dir):
+        with patch.object(
+            _AndroidKeystore, "_try_init_jnius",
+            lambda self: setattr(self, "_fallback", _FileFallback(tmp_dir)),
+        ):
+            ks = _AndroidKeystore(tmp_dir)
+            assert not ks.is_hardware_backed()
+        ks = _AndroidKeystore(tmp_dir)
+        assert not ks.is_hardware_backed() or isinstance(ks._fallback, _FileFallback)
+        ks.store("k", b"v")
+        assert ks.load("k") == b"v"
+
+
+class TestIosHardwareBacked:
+    """Tests that _IosKeychain reports hardware-backed when rubicon works."""
+
+    def test_ios_hardware_backed_true(self, tmp_dir):
+        with patch.object(
+            _IosKeychain, "_try_init_rubicon",
+            lambda self: setattr(self, "_hardware_backed", True),
+        ):
+            ks = _IosKeychain(tmp_dir)
+            assert ks.is_hardware_backed()
+
+    def test_ios_rubicon_import_error_fallback(self, tmp_dir):
+        with patch.object(
+            _IosKeychain, "_try_init_rubicon",
+            lambda self: setattr(self, "_fallback", _FileFallback(tmp_dir)),
+        ):
+            ks = _IosKeychain(tmp_dir)
+            assert not ks.is_hardware_backed()
+        ks = _IosKeychain(tmp_dir)
+        assert not ks.is_hardware_backed() or isinstance(ks._fallback, _FileFallback)
+        ks.store("k", b"v")
+        assert ks.load("k") == b"v"

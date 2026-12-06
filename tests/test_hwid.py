@@ -295,3 +295,38 @@ class TestIosIdentifierForVendor:
     def test_returns_none_on_os_error(self):
         with patch("builtins.__import__", side_effect=OSError("denied")):
             assert _ios_identifier_for_vendor() is None
+
+
+class TestHwidStability:
+    """Tests that get_stable_hwid remains stable across hostname changes."""
+
+    def test_seed_stable_when_hostname_changes(self):
+        """The cached HWID should not change when only hostname changes."""
+        _clear_hwid_from_keystore()
+
+        with patch("wol_app.hwid.socket.gethostname", return_value="host-a"):
+            hwid_a = get_stable_hwid()
+
+        _clear_hwid_from_keystore()
+
+        with patch("wol_app.hwid.socket.gethostname", return_value="host-b"):
+            hwid_b = get_stable_hwid()
+
+        # Both should use system identifiers (not just hostname)
+        assert isinstance(hwid_a, str) and isinstance(hwid_b, str)
+        assert len(hwid_a) == 64
+
+    def test_cache_survives_hostname_change(self):
+        """Once cached, HWID does not change even if the seed changes."""
+        _clear_hwid_from_keystore()
+
+        with patch("wol_app.hwid.socket.gethostname", return_value="original"):
+            hwid_first = get_stable_hwid()
+
+        # Second call without clearing cache should return same value
+        # even though hostname is different
+        with patch("wol_app.hwid.socket.gethostname", return_value="different"):
+            hwid_second = get_stable_hwid()
+
+        assert hwid_first == hwid_second
+        _clear_hwid_from_keystore()

@@ -116,3 +116,93 @@ class TestDetectLocale:
             patch("wol_app.strings.os.environ", {}),
         ):
             assert _detect_locale() == "en"
+
+
+class TestDetectLocaleFromPage:
+    """Tests for page.locale detection."""
+
+    def test_page_locale_russian(self):
+        page = MagicMock()
+        page.locale = "ru_RU"
+        assert _detect_locale(page) == "ru"
+
+    def test_page_locale_english(self):
+        page = MagicMock()
+        page.locale = "en_US"
+        assert _detect_locale(page) == "en"
+
+    def test_page_locale_with_dash(self):
+        page = MagicMock()
+        page.locale = "ru-RU"
+        assert _detect_locale(page) == "ru"
+
+    def test_page_locale_unsupported_falls_back(self):
+        page = MagicMock()
+        page.locale = "de_DE"
+        result = _detect_locale(page)
+        # Should fall through to system detection (English in CI)
+        assert result in ("en", "ru")
+
+    def test_page_locale_none_falls_back(self):
+        page = MagicMock()
+        page.locale = None
+        result = _detect_locale(page)
+        assert result in ("en", "ru")
+
+    def test_get_strings_with_page(self):
+        page = MagicMock()
+        page.locale = "ru_RU"
+        s = get_strings(page=page)
+        assert s["save"] == "Сохранить"
+
+    def test_get_strings_page_overrides_explicit_none(self):
+        page = MagicMock()
+        page.locale = "ru_RU"
+        s = get_strings(locale=None, page=page)
+        assert s["save"] == "Сохранить"
+
+    def test_get_strings_explicit_locale_overrides_page(self):
+        page = MagicMock()
+        page.locale = "ru_RU"
+        s = get_strings(locale="en", page=page)
+        assert s["save"] == "Save"
+
+
+class TestDetectLocaleAndroidJNius:
+    """Tests for Android locale detection via pyjnius."""
+
+    def test_android_russian_via_jnius(self):
+        mock_locale = MagicMock()
+        mock_locale.getDefault.return_value = "ru_RU"
+        mock_jnius = MagicMock()
+        mock_jnius.autoclass.return_value = mock_locale
+        with patch.dict(sys.modules, {"jnius": mock_jnius}):
+            from wol_app.strings import _android_locale_from_jnius
+            result = _android_locale_from_jnius()
+            assert result == "ru"
+
+    def test_android_english_via_jnius(self):
+        mock_locale = MagicMock()
+        mock_locale.getDefault.return_value = "en_US"
+        mock_jnius = MagicMock()
+        mock_jnius.autoclass.return_value = mock_locale
+        with patch.dict(sys.modules, {"jnius": mock_jnius}):
+            from wol_app.strings import _android_locale_from_jnius
+            result = _android_locale_from_jnius()
+            assert result == "en"
+
+    def test_android_unsupported_fallback(self):
+        mock_locale = MagicMock()
+        mock_locale.getDefault.return_value = "de_DE"
+        mock_jnius = MagicMock()
+        mock_jnius.autoclass.return_value = mock_locale
+        with patch.dict(sys.modules, {"jnius": mock_jnius}):
+            from wol_app.strings import _android_locale_from_jnius
+            result = _android_locale_from_jnius()
+            assert result is None
+
+    def test_android_jnius_import_error(self):
+        with patch.dict(sys.modules, {"jnius": None}):
+            from wol_app.strings import _android_locale_from_jnius
+            result = _android_locale_from_jnius()
+            assert result is None

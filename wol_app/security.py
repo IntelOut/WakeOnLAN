@@ -8,7 +8,8 @@ attempts.
 
 By default the counter is persisted to a file in the data directory.
 The UI layer may override the storage backend with Flet's
-``client_storage`` via :func:`set_storage_backend`.
+``client_storage`` via :func:`set_storage_backend` — when set, the
+file backend is **not** used, avoiding dual-write races.
 """
 
 import logging
@@ -28,12 +29,10 @@ _storage_backend = None
 
 
 def _counter_path(data_dir: str) -> str:
-    """Return the filesystem path for the counter file."""
     return os.path.join(data_dir, _COUNTER_FILE)
 
 
 def _read_from_file(data_dir: str) -> tuple[int, float]:
-    """Read the counter from the filesystem; returns (0, 0.0) on error."""
     path = _counter_path(data_dir)
     if not os.path.exists(path):
         return 0, 0.0
@@ -47,17 +46,27 @@ def _read_from_file(data_dir: str) -> tuple[int, float]:
 
 
 def _write_to_file(data_dir: str, count: int, ts: float) -> None:
-    """Persist the counter to the filesystem."""
+    import tempfile
     try:
         os.makedirs(data_dir, exist_ok=True)
-        with open(_counter_path(data_dir), "w", encoding="utf-8") as f:
-            f.write(f"{count},{ts}")
+        path = _counter_path(data_dir)
+        fd, tmp_path = tempfile.mkstemp(dir=data_dir, prefix=".decrypt_counter_tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(f"{count},{ts}")
+            os.replace(tmp_path, path)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
     except OSError as exc:
         logger.error("Failed to write counter file: %s", exc)
 
 
 def _read_counter(data_dir: str) -> tuple[int, float]:
-    """Read the counter from storage backend or file."""
+    """Read the counter from the single active backend."""
     if _storage_backend is not None:
         try:
             raw = _storage_backend.get("wol_decrypt_counter")
@@ -70,14 +79,15 @@ def _read_counter(data_dir: str) -> tuple[int, float]:
 
 
 def _write_counter(data_dir: str, count: int, ts: float) -> None:
-    """Write the counter to both storage backend and file."""
+    """Write the counter to the single active backend (not both)."""
     value = f"{count},{ts}"
     if _storage_backend is not None:
         try:
             _storage_backend.set("wol_decrypt_counter", value)
         except (AttributeError, TypeError) as exc:
             logger.warning("Failed to write to storage backend: %s", exc)
-    _write_to_file(data_dir, count, ts)
+    else:
+        _write_to_file(data_dir, count, ts)
 
 
 def set_storage_backend(backend) -> None:
@@ -88,13 +98,14 @@ def set_storage_backend(backend) -> None:
     survives app reinstall / cache-clearing.
 
     Pass ``None`` to restore file-based persistence.
+    When a backend is set, file writes are skipped entirely to
+    avoid dual-write race conditions.
     """
     global _storage_backend
     _storage_backend = backend
 
 
 def _ensure_cached(data_dir: str) -> None:
-    """Load the counter into the in-memory cache if missing."""
     with _cache_lock:
         if data_dir not in _cache:
             count, ts = _read_counter(data_dir)
@@ -120,11 +131,11 @@ def record_failure(data_dir: str) -> None:
         ts = time.time()
         allowed = count < _MAX_CONSECUTIVE_FAILURES
         _cache[data_dir] = (count, ts, allowed)
-    _write_counter(data_dir, count, ts)
+        _write_counter(data_dir, count, ts)
 
 
 def record_success(data_dir: str) -> None:
     """Reset the consecutive failure counter."""
     with _cache_lock:
         _cache[data_dir] = (0, 0.0, True)
-    _write_counter(data_dir, 0, 0.0)
+        _write_counter(data_dir, 0, 0.0)

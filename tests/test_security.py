@@ -208,3 +208,24 @@ class TestDecryptionRateLimit:
             assert allowed is True  # file is 0,0
         finally:
             security.set_storage_backend(None)
+
+
+class TestConcurrentRateLimit:
+    """Tests that record_failure is thread-safe under concurrent access."""
+
+    def test_concurrent_failures_no_lost_increments(self, patched_storage):
+        import concurrent.futures
+        data_dir = os.environ["WOL_DATA_DIR"]
+        security._cache[data_dir] = (0, 0.0, True)
+
+        def record():
+            security.record_failure(data_dir)
+            return security._cache.get(data_dir, (0, 0.0, False))[0]
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            results = list(ex.map(lambda _: record(), range(8)))
+
+        final_count = results[-1]
+        assert final_count >= 8, f"Expected >= 8, got {final_count}"
+        cached_count, _, _ = security._cache[data_dir]
+        assert cached_count == final_count

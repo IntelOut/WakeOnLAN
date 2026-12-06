@@ -1,12 +1,13 @@
-"""Unit tests for :mod:`wol_app.config` — version reading."""
-import tempfile
+"""Unit tests for :mod:`wol_app.config` — version resolution chain."""
+import builtins
+import sys
 from unittest.mock import patch
 
 from wol_app.config import VERSION
 
 
 class TestConfig:
-    """Tests for version constant."""
+    """Tests for version value."""
 
     def test_version_is_string(self):
         assert isinstance(VERSION, str)
@@ -21,36 +22,67 @@ class TestConfig:
     def test_version_dot_separated(self):
         assert VERSION.count(".") == 2
 
+    def test_version_matches_pyproject(self):
+        import tomllib
+        with open("pyproject.toml", "rb") as f:
+            data = tomllib.load(f)
+        assert VERSION == data["project"]["version"]
 
-class TestConfigFallback:
-    """Tests for fallback version on read failure.
 
-    We re-import config after patching to force fresh evaluation.
+def _fresh_config(version_value=None, version_raises=None):
+    """Import config from scratch with mocked importlib.metadata.version.
+
+    Makes wol_app._version unimportable, then patches
+    importlib.metadata.version so the module picks up the mock.
+    Saves and restores all wol_app.* modules in sys.modules.
     """
+    orig_import = builtins.__import__
 
-    def test_fallback_on_missing_file(self):
-        with patch("wol_app.config._PYPROJECT", "nonexistent.toml"):
-            import importlib
+    def mock_import(name, *args, **kw):
+        if name == "wol_app._version":
+            raise ImportError("simulated missing _version")
+        return orig_import(name, *args, **kw)
 
-            from wol_app import config as cfg
-            importlib.reload(cfg)
-            assert cfg.VERSION == cfg._FALLBACK_VERSION
+    saved = {}
+    for key in list(sys.modules):
+        if key.startswith("wol_app"):
+            saved[key] = sys.modules.pop(key)
 
-    def test_fallback_on_corrupted_file(self):
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as f:
-            f.write("not valid toml {{{")
-            f.flush()
-            with patch("wol_app.config._PYPROJECT", f.name):
-                import importlib
+    if version_value is not None:
+        patcher = patch("importlib.metadata.version", return_value=version_value)
+    elif version_raises is not None:
+        patcher = patch("importlib.metadata.version", side_effect=version_raises)
+    else:
+        patcher = patch("importlib.metadata.version", return_value="1.0.0-test")
 
-                from wol_app import config as cfg
-                importlib.reload(cfg)
-                assert cfg.VERSION == cfg._FALLBACK_VERSION
+    builtins.__import__ = mock_import
+    patcher.start()
+    importlib_mod = __import__("importlib")
+    importlib_mod.invalidate_caches()
 
-    def test_fallback_on_permission_error(self):
-        with patch("wol_app.config.open", side_effect=PermissionError("denied")):
-            import importlib
+    try:
+        from wol_app import config as cfg
+        return cfg
+    finally:
+        patcher.stop()
+        builtins.__import__ = orig_import
+        # Restore cached modules so other tests aren't affected
+        sys.modules.update(saved)
 
-            from wol_app import config as cfg
-            importlib.reload(cfg)
-            assert cfg.VERSION == cfg._FALLBACK_VERSION
+
+class TestConfigResolutionChain:
+    """Tests for the three-level version resolution chain."""
+
+    def test_resolves_from_version_module(self):
+        assert VERSION == "0.6.1"
+
+    def test_fallback_on_missing_version_module(self):
+        cfg = _fresh_config(version_value="1.2.3")
+        assert cfg.VERSION == "1.2.3"
+
+    def test_fallback_on_missing_version_module_and_package(self):
+        from importlib.metadata import PackageNotFoundError
+        cfg = _fresh_config(
+            version_raises=PackageNotFoundError("not found")
+        )
+        assert cfg.VERSION == "0.6.1"

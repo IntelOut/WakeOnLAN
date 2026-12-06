@@ -5,14 +5,12 @@ functions can be imported, and the UI entry points it relies on
 (in consent, storage, models) remain compatible.
 """
 
-import sys
-import textwrap
 
 
 def test_script_parses():
     """The screenshot script is syntactically valid Python."""
-    import py_compile
     import os
+    import py_compile
 
     path = os.path.join(os.path.dirname(__file__), "..", "tools", "make_screenshots.py")
     resolved = os.path.normpath(os.path.abspath(path))
@@ -31,7 +29,7 @@ def test_models_still_have_device():
 
 
 def test_consent_still_has_write_and_reset():
-    """consent module has write_accepted and revoke_and_clean_data."""
+    """Consent module has write_accepted and revoke_and_clean_data."""
     from wol_app.consent import check_accepted, revoke_and_clean_data, write_accepted
 
     assert callable(write_accepted)
@@ -40,7 +38,7 @@ def test_consent_still_has_write_and_reset():
 
 
 def test_storage_still_has_save_and_load():
-    """storage module has save_devices and load_devices."""
+    """Storage module has save_devices and load_devices."""
     from wol_app.storage import load_devices, save_devices
 
     assert callable(save_devices)
@@ -48,7 +46,7 @@ def test_storage_still_has_save_and_load():
 
 
 def test_paths_still_has_data_dir_and_clear_cache():
-    """paths module has data_dir and clear_cache."""
+    """Paths module has data_dir and clear_cache."""
     from wol_app.paths import clear_cache, data_dir
 
     assert callable(data_dir)

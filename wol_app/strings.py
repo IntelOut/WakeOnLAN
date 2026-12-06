@@ -2,9 +2,9 @@
 
 Usage::
 
-    s = get_strings()          # Auto-detect or English (default)
-    s = get_strings("ru")      # Russian
-    s["save"]                  # "Save" or "Сохранить"
+    s = get_strings()              # Auto-detect or English (default)
+    s = get_strings("ru")          # Russian
+    s = get_strings(page=page)     # Use Flet page.locale (preferred)
 
 Supported locales: ``en``, ``ru``.
 """
@@ -129,13 +129,70 @@ _TABLES: dict[str, dict[str, str]] = {
 }
 
 
-def detect_locale() -> str:
-    """Detect the system locale and return a supported locale code."""
-    return _detect_locale()
+def detect_locale(page=None) -> str:
+    """Detect the system locale and return a supported locale code.
+
+    Optionally accepts a Flet *page* object whose ``locale`` attribute
+    takes priority over all other detection mechanisms.
+    """
+    return _detect_locale(page)
 
 
-def _detect_locale() -> str:
-    """Detect the system locale and return a supported locale code."""
+def _detect_locale_from_page(page=None) -> str | None:
+    """Detect locale from a Flet page object (page.locale), or None."""
+    if page is None:
+        return None
+    try:
+        raw = getattr(page, "locale", None)
+        if raw and isinstance(raw, str):
+            lang = raw.split("_")[0].split("-")[0].lower()
+            if lang in _TABLES:
+                return lang
+    except Exception:
+        pass
+    return None
+
+
+def _android_locale_from_jnius() -> str | None:
+    """Detect locale via Android's ``java.util.Locale`` (pyjnius)."""
+    try:
+        import jnius  # type: ignore[import-not-found]
+        autoclass = jnius.autoclass
+        locale = autoclass("java.util.Locale")
+        raw = str(locale.getDefault())
+        if raw:
+            lang = raw.split("_")[0].lower()
+            if lang in _TABLES:
+                return lang
+    except ImportError:
+        logger.debug("pyjnius not available for Android locale detection")
+    except Exception as exc:
+        logger.debug("Android locale detection via jnius failed: %s", exc)
+    return None
+
+
+def _detect_locale(page=None) -> str:
+    """Detect the system locale and return a supported locale code.
+
+    Detection order:
+    1. Flet ``page.locale`` (when provided)
+    2. Android ``java.util.Locale`` (when on Android with pyjnius)
+    3. Windows ``GetUserDefaultUILanguage`` (ctypes)
+    4. Python ``locale.setlocale``
+    5. Android ``LANG``/``LC_ALL``/``LC_MESSAGES`` env vars
+    6. English fallback
+    """
+    # 1. Flet page.locale (overrides everything)
+    result = _detect_locale_from_page(page)
+    if result:
+        return result
+
+    # 2. Android pyjnius
+    result = _android_locale_from_jnius()
+    if result:
+        return result
+
+    # 3. Windows GetUserDefaultUILanguage
     try:
         import ctypes
 
@@ -150,6 +207,7 @@ def _detect_locale() -> str:
     except (AttributeError, ImportError, OSError, ValueError, IndexError) as exc:
         logger.debug("Windows locale detection failed: %s", exc)
 
+    # 4. Python locale.setlocale
     try:
         import locale as _lc
         raw = _lc.setlocale(_lc.LC_ALL, "")
@@ -160,6 +218,7 @@ def _detect_locale() -> str:
     except (_lc.Error, ValueError, IndexError) as exc:
         logger.debug("Locale detection failed: %s", exc)
 
+    # 5. Android env vars (fallback without pyjnius)
     if sys.platform == "android":
         for var in ("LANG", "LC_ALL", "LC_MESSAGES"):
             val = os.environ.get(var, "")
@@ -171,12 +230,13 @@ def _detect_locale() -> str:
     return "en"
 
 
-def get_strings(locale: str | None = None) -> dict[str, str]:
+def get_strings(locale: str | None = None, page=None) -> dict[str, str]:
     """Return the string table for *locale* (falls back to English).
 
     If *locale* is ``None`` (the default), the system locale is detected
-    automatically.
+    automatically.  Pass a Flet *page* object to use ``page.locale`` as
+    the primary detection source.
     """
     if locale is None:
-        locale = _detect_locale()
+        locale = _detect_locale(page)
     return _TABLES.get(locale, _EN).copy()
