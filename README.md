@@ -34,27 +34,29 @@
 
 ## Структура проекта
 
+```
 main.py                  # Точка входа — инициализация Flet, тема, storage backend, consent flow
 wol_app/
-  __init__.py             # Re-export VERSION
-  config.py               # Версия (читается из pyproject.toml)
-  crash.py                # Crash-log: перехват (sys.excepthook) и просмотр
-  crypto.py               # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
-  hwid.py                 # Стабильный HWID (платформозависимый сбор, SHA-256, кэш в Keystore)
-  keystore.py             # Абстракция KeyStore (app-private storage; hardware-backed TBD)
-  lottie.py               # Flet-native анимации-заглушки (pulse/shake)
-  models.py               # Device dataclass (ip deprecated, port default 9)
-  paths.py                # Централизованное разрешение data_dir (3-tier, с кэшем)
-  protocol.py             # MAC-валидация, normalize, magic packet, async отправка
-  ratelimit.py            # Rate-limiting WOL-пакетов (rolling window, file + client_storage)
-  security.py             # Rate-limiting дешифрования (файл + pluggable storage)
-  storage.py              # Зашифрованное AES-256-GCM JSON-сохранение устройств
-  strings.py              # EN + RU локализация с автоопределением и ручным переключателем
-  py.typed                # PEP 561 маркер типов
-  ui/
-    __init__.py            # Re-export WolApp
-    app.py                 # WolApp — контроллер UI (форма + список устройств)
-    widgets.py             # Виджеты (карточка устройства)
+├── __init__.py           # Re-export VERSION
+├── config.py             # Версия (читается из pyproject.toml)
+├── consent.py            # Согласие на обработку ПД: хранение, проверка, отзыв
+├── crash.py              # Crash-log: перехват (sys.excepthook) и просмотр
+├── crypto.py             # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
+├── hwid.py               # Стабильный HWID (платформозависимый сбор, SHA-256, кэш в Keystore)
+├── keystore.py           # Абстракция KeyStore (app-private storage; hardware-backed TBD)
+├── lottie.py             # Flet-native анимации-заглушки (pulse/shake)
+├── models.py             # Device dataclass (ip deprecated, port default 9)
+├── paths.py              # Централизованное разрешение data_dir (3-tier, с кэшем)
+├── protocol.py           # MAC-валидация, normalize, magic packet, async отправка
+├── ratelimit.py          # Rate-limiting WOL-пакетов (rolling window, file + client_storage)
+├── security.py           # Rate-limiting дешифрования (файл + pluggable storage)
+├── storage.py            # Зашифрованное AES-256-GCM JSON-сохранение устройств
+├── strings.py            # EN + RU локализация с автоопределением и ручным переключателем
+├── py.typed              # PEP 561 маркер типов
+└── ui/
+    ├── __init__.py       # Re-export WolApp
+    ├── app.py            # WolApp — контроллер UI (форма + список устройств)
+    └── widgets.py        # Виджеты (карточка устройства)
 pyproject.toml             # Метаданные проекта, ruff, mypy, pytest конфиг
 .pylintrc                  # Pylint конфиг
 .pre-commit-config.yaml    # Pre-commit хуки (ruff, mypy, pylint, pytest)
@@ -63,41 +65,44 @@ LICENSE                    # Лицензионное соглашение (EULA
 PRIVACY_POLICY.md          # Политика конфиденциальности (двуязычная, 152-ФЗ)
 USER_AGREEMENT.md          # Пользовательское соглашение
 assets/
-  project.png              # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
-  icon.png                 # Копия project.png
-  icon.ico                 # Иконка окна для Windows desktop (6 размеров)
-  feature_graphic.png      # Графика для Google Play (1024×500)
-  icon256.png              # Иконка 256×256
-  PRIVACY_POLICY.html      # Политика конфиденциальности (HTML для сайта)
-  LICENSE.html             # Лицензионное соглашение (HTML для сайта)
-  USER_AGREEMENT.html      # Пользовательское соглашение (HTML для сайта)
+├── project.png            # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
+├── icon.png               # Копия project.png
+├── icon.ico               # Иконка окна для Windows desktop (6 размеров)
+├── feature_graphic.png    # Графика для Google Play (1024×500)
+├── icon256.png            # Иконка 256×256
+├── PRIVACY_POLICY.html    # Политика конфиденциальности (HTML для сайта)
+├── LICENSE.html           # Лицензионное соглашение (HTML для сайта)
+└── USER_AGREEMENT.html    # Пользовательское соглашение (HTML для сайта)
 app/src/main/
-  AndroidManifest.xml      # Кастомный AndroidManifest (allowBackup=false)
-  res/xml/
-    data_extraction_rules.xml  # Правила исключения из бэкапа
+├── AndroidManifest.xml    # Кастомный AndroidManifest (allowBackup=false)
+└── res/xml/
+    └── data_extraction_rules.xml  # Правила исключения из бэкапа
 .github/workflows/
-  test.yml                 # CI: ruff → mypy → pylint → pytest + coverage
-  build-aab.yml            # Сборка AAB (manual dispatch)
-  release-android.yml      # Сборка APK + GitHub Release
+├── test.yml               # CI: ruff → mypy → pylint → pytest + coverage
+├── build-aab.yml          # Сборка AAB (manual dispatch)
+└── release-android.yml    # Сборка APK + GitHub Release
 docs/legal/
-  ROSKOMNADZOR.md          # Обоснование уведомления РКН (ст. 22 152-ФЗ)
+└── ROSKOMNADZOR.md        # Обоснование уведомления РКН (ст. 22 152-ФЗ)
 tests/
-  conftest.py              # Фикстура patched_storage (tempdir + env var)
-  test_bench.py            # Бенчмарк derive_key() (PBKDF2, <5s)
-  test_config.py           # Версия приложения (формат X.Y.Z)
-  test_crash.py            # Crash-log read/clear (6 тестов)
-  test_crypto.py           # AES-256-GCM шифрование, salt, key derivation (17 тестов)
-  test_hwid.py             # HWID кэширование, seed, платформенные mock-тесты
-  test_integration.py      # Межслойные тесты (storage + protocol)
-  test_paths.py            # Разрешение data_dir (env, создание, кэш)
-  test_property.py         # Property-based тесты (hypothesis: crypto, MAC, Device)
-  test_protocol.py         # MAC-валидация, normalize, send_wol
-  test_ratelimit.py        # Rate-limiting WOL-пакетов (7 тестов)
-  test_security.py         # Rate-limiting дешифрования (12 тестов)
-  test_storage.py          # Device model + encrypted I/O (включая rate-limiting)
-  test_strings.py          # Локализация + _detect_locale (12 тестов)
-  test_ui.py               # WolApp controller (15 тестов с mocked Flet page)
-  test_widgets.py          # Smoke-тесты виджетов
+├── conftest.py            # Фикстура patched_storage (tempdir + env var)
+├── test_bench.py          # Бенчмарк derive_key() (PBKDF2, <5s)
+├── test_config.py         # Версия приложения (формат X.Y.Z)
+├── test_consent.py        # Согласие на обработку ПД
+├── test_crash.py          # Crash-log read/clear (6 тестов)
+├── test_crypto.py         # AES-256-GCM шифрование, salt, key derivation (17 тестов)
+├── test_hwid.py           # HWID кэширование, seed, платформенные mock-тесты
+├── test_integration.py    # Межслойные тесты (storage + protocol)
+├── test_keystore.py       # KeyStore abstraction (file fallback, platform backends)
+├── test_paths.py          # Разрешение data_dir (env, создание, кэш)
+├── test_property.py       # Property-based тесты (hypothesis: crypto, MAC, Device)
+├── test_protocol.py       # MAC-валидация, normalize, send_wol
+├── test_ratelimit.py      # Rate-limiting WOL-пакетов (7 тестов)
+├── test_security.py       # Rate-limiting дешифрования (12 тестов)
+├── test_storage.py        # Device model + encrypted I/O (включая rate-limiting)
+├── test_strings.py        # Локализация + _detect_locale (12 тестов)
+├── test_ui.py             # WolApp controller (15 тестов с mocked Flet page)
+└── test_widgets.py        # Smoke-тесты виджетов
+```
 
 ## Установка и сборка
 
