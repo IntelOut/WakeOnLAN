@@ -394,7 +394,7 @@ class _IosKeychain(_Backend):
 
     def _try_init_rubicon(self) -> None:
         try:
-            from rubicon.objc import (  # type: ignore[import-not-found]  # type: ignore[import-not-found]
+            from rubicon.objc import (  # type: ignore[import-not-found]
                 ObjCClass,
                 ObjCInstance,
                 ns_from_py,
