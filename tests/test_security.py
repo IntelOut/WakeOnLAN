@@ -223,9 +223,8 @@ class TestConcurrentRateLimit:
             return security._cache.get(data_dir, (0, 0.0, False))[0]
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-            results = list(ex.map(lambda _: record(), range(8)))
+            futures = [ex.submit(record) for _ in range(8)]
+            concurrent.futures.wait(futures)
 
-        final_count = results[-1]
-        assert final_count >= 8, f"Expected >= 8, got {final_count}"
         cached_count, _, _ = security._cache[data_dir]
-        assert cached_count == final_count
+        assert cached_count == 8, f"Expected 8, got {cached_count}"
