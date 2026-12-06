@@ -9,4 +9,4 @@ Fallback chain used at runtime:
   → "0.6.1" (hardcoded fallback)
 """
 
-__version__ = "0.6.1"
+__version__ = "0.7.3"
