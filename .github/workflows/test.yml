@@ -55,8 +55,13 @@ jobs:
         run: |
           PYTHONPATH=. pytest tests/ --cov=wol_app --cov-report=term-missing --html=tests/reports/report.html --self-contained-html -v
       - name: Upload test report
+        # Test reports are informational: a transient artifact-service error
+        # (e.g. FinalizeArtifact ECONNRESET) must not fail the test job.
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: test-report-${{ matrix.os }}-py${{ matrix.python-version }}
           path: tests/reports/
+          if-no-files-found: ignore
+          retention-days: 14
