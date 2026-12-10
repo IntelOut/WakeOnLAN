@@ -3,7 +3,8 @@ import builtins
 import sys
 from unittest.mock import patch
 
-from wol_app.config import VERSION
+from wol_app import _version
+from wol_app.config import _FALLBACK_VERSION, VERSION
 
 
 class TestConfig:
@@ -74,7 +75,7 @@ class TestConfigResolutionChain:
     """Tests for the three-level version resolution chain."""
 
     def test_resolves_from_version_module(self):
-        assert VERSION == "0.6.1"
+        assert VERSION == _version.__version__
 
     def test_fallback_on_missing_version_module(self):
         cfg = _fresh_config(version_value="1.2.3")
@@ -85,4 +86,4 @@ class TestConfigResolutionChain:
         cfg = _fresh_config(
             version_raises=PackageNotFoundError("not found")
         )
-        assert cfg.VERSION == "0.6.1"
+        assert cfg.VERSION == _FALLBACK_VERSION

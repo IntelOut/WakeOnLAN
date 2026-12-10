@@ -3,7 +3,7 @@
 Version resolution chain (in order):
   1. ``wol_app._version.__version__`` (build-time injected)
   2. ``importlib.metadata.version("wol_app")`` (installed package)
-  3. ``0.6.1`` (hardcoded fallback)
+  3. ``0.7.3`` (hardcoded fallback)
 """
 
 import logging
@@ -12,7 +12,7 @@ from importlib.metadata import version as _pkg_version
 
 logger = logging.getLogger(__name__)
 
-_FALLBACK_VERSION = "0.6.1"
+_FALLBACK_VERSION = "0.7.3"
 
 VERSION: str
 
