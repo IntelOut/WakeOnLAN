@@ -89,9 +89,11 @@ class WolApp:
 
     @s.setter
     def s(self, value: dict[str, str]):
+        """Set the localised UI string table."""
         self._strings = value
 
     def _cancel_mac_debounce(self):
+        """Cancel any pending MAC-format debounce task."""
         if self._mac_debounce_task:
             self._mac_debounce_task.cancel()
             self._mac_debounce_task = None
@@ -378,9 +380,11 @@ class WolApp:
         )
 
     def _detect_current_locale(self) -> str:
+        """Return the currently detected UI locale."""
         return detect_locale()
 
     def _on_locale_toggle(self, e):
+        """Toggle the UI language between English and Russian."""
         label = self._locale_btn.content
         assert isinstance(label, ft.Text)
         current = label.value if label else "EN"
@@ -393,6 +397,7 @@ class WolApp:
         self.page.update()
 
     def _on_theme_toggle(self, e):
+        """Switch between the light and dark theme."""
         if self.page.theme_mode in (ft.ThemeMode.DARK, None):
             self.page.theme_mode = ft.ThemeMode.LIGHT
             self._theme_icon_btn.icon = ft.Icons.DARK_MODE
@@ -404,6 +409,7 @@ class WolApp:
         self.page.update()
 
     def _rebuild_ui_labels(self):
+        """Apply the current string table to all UI labels."""
         self.mac.label = self.s["mac"]
         self.mac.hint_text = self.s["mac_hint"]
         self.port.label = self.s["port"]
@@ -475,12 +481,14 @@ class WolApp:
         self.page.update()
 
     def _open_legal(self, path: str) -> None:
+        """Open the legal document *path* in the system browser."""
         try:
             webbrowser.open(f"https://intelout.ru/legal/{path}")
         except OSError as exc:
             logger.warning("Failed to open legal doc: %s", exc)
 
     def _open_url(self, url: str) -> None:
+        """Open *url* in the system browser, logging failures."""
         try:
             webbrowser.open(url)
         except OSError as exc:
@@ -537,19 +545,24 @@ class WolApp:
         self.page.drawer = self._drawer
 
     def _open_drawer(self, _e) -> None:
+        """Open the navigation drawer."""
         self.page.run_task(self.page.show_drawer)
 
     def _open_legal_drawer(self, path: str) -> None:
+        """Close the drawer, then open the legal document *path*."""
         self.page.run_task(self._close_drawer_then_open, path)
 
     def _revoke_from_drawer(self) -> None:
+        """Close the drawer, then show the revocation confirmation."""
         self.page.run_task(self._close_drawer_then_revoke)
 
     async def _close_drawer_then_open(self, path: str) -> None:
+        """Close the drawer and open the legal document *path*."""
         await self.page.close_drawer()
         self._open_legal(path)
 
     async def _close_drawer_then_revoke(self) -> None:
+        """Close the drawer and show the revocation confirmation."""
         await self.page.close_drawer()
         self._confirm_revoke_consent()
 
@@ -570,14 +583,17 @@ class WolApp:
         self.page.show_dialog(self._revoke_dlg)
 
     def _do_cancel_revoke(self) -> None:
+        """Close the revocation dialog without changing anything."""
         if self._revoke_dlg is not None:
             self._revoke_dlg.open = False
         self.page.update()
 
     def _do_revoke_consent(self) -> None:
+        """Start the asynchronous consent revocation."""
         self.page.run_task(self._do_revoke_async)
 
     async def _do_revoke_async(self) -> None:
+        """Revoke consent, delete local data, and return to the consent screen."""
         dlg = self._revoke_dlg
         if dlg is not None:
             dlg.open = False

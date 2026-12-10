@@ -103,6 +103,7 @@ def _wrap_with_passphrase(material: bytes) -> bytes:
 
 
 def _unwrap_with_passphrase(wrapped: bytes) -> bytes:
+    """Decrypt *wrapped* with the passphrase key, or return it unchanged."""
     key = _PASSPHRASE_KEY_CTX
     if key is None:
         return wrapped
@@ -125,15 +126,19 @@ class _Backend:
     """Backend interface."""
 
     def store(self, name: str, material: bytes) -> None:
+        """Persist *material* under *name*."""
         raise NotImplementedError
 
     def load(self, name: str) -> bytes | None:
+        """Return material for *name*, or ``None`` if absent."""
         raise NotImplementedError
 
     def delete(self, name: str) -> None:
+        """Remove material stored under *name*."""
         raise NotImplementedError
 
     def is_hardware_backed(self) -> bool:
+        """Return whether this backend is hardware-protected."""
         return False
 
 
@@ -149,14 +154,17 @@ class _FileFallback(_Backend):
     """
 
     def __init__(self, data_dir: str = "") -> None:
+        """Initialize with the base *data_dir* for stored entries."""
         self._data_dir = data_dir
 
     def _path(self, name: str) -> str:
+        """Return the JSON file path for *name*, creating the directory."""
         d = os.path.join(self._data_dir, _KEYSTORE_DIR)
         os.makedirs(d, exist_ok=True)
         return os.path.join(d, f"{name}.json")
 
     def store(self, name: str, material: bytes) -> None:
+        """Store *material* as base64-encoded JSON under *name*."""
         wrapped = _wrap_with_passphrase(material)
         payload = json.dumps({
             "value": base64.b64encode(wrapped).decode("ascii"),
@@ -167,6 +175,7 @@ class _FileFallback(_Backend):
             f.write(payload)
 
     def load(self, name: str) -> bytes | None:
+        """Load and decode material for *name*, importing legacy files."""
         path = self._path(name)
         if not os.path.exists(path):
             return self._load_legacy(name, path)
@@ -209,6 +218,7 @@ class _FileFallback(_Backend):
         return material
 
     def delete(self, name: str) -> None:
+        """Remove the JSON file for *name* if it exists."""
         path = self._path(name)
         try:
             if os.path.exists(path):
@@ -217,6 +227,7 @@ class _FileFallback(_Backend):
             logger.warning("Failed to delete keystore entry %s: %s", name, exc)
 
     def is_hardware_backed(self) -> bool:
+        """Return ``False``; filesystem storage is not hardware-backed."""
         return False
 
 
@@ -239,6 +250,7 @@ class _AndroidKeystore(_Backend):
     _CIPHER_ALGO = "AES/GCM/NoPadding"
 
     def __init__(self, data_dir: str = "") -> None:
+        """Initialize and attempt to bind the Android KeyStore."""
         self._data_dir = data_dir
         self._fallback: _FileFallback | None = None
         self._jnius = None
@@ -247,6 +259,7 @@ class _AndroidKeystore(_Backend):
         self._try_init_jnius()
 
     def _ensure_fallback(self) -> _FileFallback:
+        """Return the lazily created filesystem fallback backend."""
         if self._fallback is None:
             self._fallback = _FileFallback(self._data_dir)
         return self._fallback
@@ -306,6 +319,7 @@ class _AndroidKeystore(_Backend):
         kg.generateKey()
 
     def store(self, name: str, material: bytes) -> None:
+        """Encrypt *material* with the Android KeyStore and write it to disk."""
         if self._jnius is None or self._key_store is None:
             self._ensure_fallback().store(name, material)
             return
@@ -341,6 +355,7 @@ class _AndroidKeystore(_Backend):
             f.write(payload)
 
     def load(self, name: str) -> bytes | None:
+        """Load and decrypt material for *name* via the Android KeyStore."""
         if self._jnius is None or self._key_store is None:
             return self._ensure_fallback().load(name)
 
@@ -364,6 +379,7 @@ class _AndroidKeystore(_Backend):
         return self._decrypt_android_keystore(f"wol_{name}", iv, ct)
 
     def _decrypt_android_keystore(self, alias: str, iv: bytes, ct: bytes) -> bytes | None:
+        """Decrypt *ct* with KeyStore key *alias* using *iv*."""
         jnius = self._jnius
         if jnius is None:
             return None
@@ -384,6 +400,7 @@ class _AndroidKeystore(_Backend):
             return None
 
     def delete(self, name: str) -> None:
+        """Delete the KeyStore entry and JSON file for *name*."""
         if self._jnius is not None and self._key_store is not None:
             alias = f"wol_{name}"
             try:
@@ -398,6 +415,7 @@ class _AndroidKeystore(_Backend):
             logger.warning("Failed to delete keystore file %s: %s", name, exc)
 
     def is_hardware_backed(self) -> bool:
+        """Return whether the Android KeyStore backend is active."""
         return self._hardware_backed
 
 
@@ -416,6 +434,7 @@ class _IosKeychain(_Backend):
     """
 
     def __init__(self, data_dir: str = "") -> None:
+        """Initialize and attempt to bind the iOS Keychain."""
         self._data_dir = data_dir
         self._fallback: _FileFallback | None = None
         self._sec: Any = None
@@ -424,11 +443,13 @@ class _IosKeychain(_Backend):
         self._try_init_rubicon()
 
     def _ensure_fallback(self) -> _FileFallback:
+        """Return the lazily created filesystem fallback backend."""
         if self._fallback is None:
             self._fallback = _FileFallback(self._data_dir)
         return self._fallback
 
     def _try_init_rubicon(self) -> None:
+        """Attempt to import rubicon-objc; log and fall back on failure."""
         try:
             from rubicon.objc import (  # type: ignore[import-not-found]
                 ObjCClass,
@@ -480,6 +501,7 @@ class _IosKeychain(_Backend):
         })
 
     def store(self, name: str, material: bytes) -> None:
+        """Store *material* in the iOS Keychain under *name*."""
         if self._sec is None:
             self._ensure_fallback().store(name, material)
             return
@@ -499,6 +521,7 @@ class _IosKeychain(_Backend):
             logger.warning("iOS Keychain store failed for %s: %s", name, exc)
 
     def load(self, name: str) -> bytes | None:
+        """Load and unwrap material for *name* from the iOS Keychain."""
         if self._sec is None:
             return self._ensure_fallback().load(name)
 
@@ -520,6 +543,7 @@ class _IosKeychain(_Backend):
             return None
 
     def delete(self, name: str) -> None:
+        """Delete the Keychain item for *name*."""
         if self._sec is None:
             self._ensure_fallback().delete(name)
             return
@@ -530,6 +554,7 @@ class _IosKeychain(_Backend):
             pass
 
     def is_hardware_backed(self) -> bool:
+        """Return whether the iOS Keychain backend is active."""
         return self._hardware_backed
 
 
@@ -547,6 +572,7 @@ class KeyStore:
     """
 
     def __init__(self, data_dir: str = "") -> None:
+        """Select the platform-appropriate backend for *data_dir*."""
         self._data_dir = data_dir
         if sys.platform == "android":
             backend: _Backend = _AndroidKeystore(data_dir)

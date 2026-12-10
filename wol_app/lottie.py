@@ -60,6 +60,7 @@ async def animate(container: ft.Container, name: str, cycles: int = 3) -> None:
 
 
 async def _pulse(container: ft.Container, cycles: int) -> None:
+    """Pulse the container icon's opacity for *cycles* rounds."""
     icon = container.content
     for _ in range(cycles):
         for opacity in (0.4, 0.6, 0.8, 1.0, 0.8, 0.6, 0.4):
@@ -70,6 +71,7 @@ async def _pulse(container: ft.Container, cycles: int) -> None:
 
 
 async def _shake(container: ft.Container) -> None:
+    """Shake the container icon horizontally once."""
     for dx in (-8, 8, -6, 6, -3, 3, 0):
         icon = container.content
         if isinstance(icon, ft.Icon):

@@ -27,10 +27,12 @@ _storage_backend = None
 
 
 def _counter_path(data_dir: str) -> str:
+    """Return the path to the persisted send-history file."""
     return os.path.join(data_dir, _COUNTER_FILE)
 
 
 def _read_from_file(data_dir: str) -> list[float]:
+    """Read and parse the send-history timestamps from disk."""
     path = _counter_path(data_dir)
     if not os.path.exists(path):
         return []
@@ -46,6 +48,7 @@ def _read_from_file(data_dir: str) -> list[float]:
 
 
 def _write_to_file(data_dir: str, timestamps: list[float]) -> None:
+    """Persist *timestamps* to the send-history file."""
     try:
         os.makedirs(data_dir, exist_ok=True)
         with open(_counter_path(data_dir), "w", encoding="utf-8") as f:

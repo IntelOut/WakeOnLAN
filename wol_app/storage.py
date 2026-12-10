@@ -40,6 +40,7 @@ class DecryptionLockedError(RuntimeError):
 
 
 def _path() -> str:
+    """Return the absolute path to the encrypted device file."""
     return os.path.join(_data_dir(), DATA_FILE)
 
 

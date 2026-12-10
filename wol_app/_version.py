@@ -6,7 +6,7 @@ via the ``tools/write_version.py`` script.
 Fallback chain used at runtime:
   wol_app._version.__version__
   → importlib.metadata.version("wol_app")
-  → "0.7.3" (hardcoded fallback)
+  → "0.7.4" (hardcoded fallback)
 """
 
-__version__ = "0.7.3"
+__version__ = "0.7.4"

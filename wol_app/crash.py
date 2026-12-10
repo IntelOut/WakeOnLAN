@@ -14,6 +14,7 @@ CRASH_LOG = "crash.log"
 
 
 def _path() -> str:
+    """Return the absolute path to the crash log file."""
     return os.path.join(_data_dir(), CRASH_LOG)
 
 
@@ -26,6 +27,7 @@ def setup_handler():
     previous = sys.excepthook
 
     def handler(exc_type, exc_value, exc_tb):
+        """Append the exception to the crash log, then call the previous hook."""
         try:
             with open(_path(), "a", encoding="utf-8") as f:
                 f.write(f"\n=== {datetime.now()} ===\n")

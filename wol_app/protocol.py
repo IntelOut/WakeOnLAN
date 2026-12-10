@@ -41,6 +41,7 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
     loop = asyncio.get_running_loop()
 
     def _send():
+        """Send the magic packet *_SEND_COUNT* times over UDP broadcast."""
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             for _ in range(_SEND_COUNT):

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Build version (semver, e.g. 0.4.0)"
+        description: "Build version (semver, e.g. 0.7.4)"
         required: true
-        default: "0.5.1"
+        default: "0.7.4"
         type: string
       build_number:
         description: "Build number (integer)"

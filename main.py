@@ -43,6 +43,7 @@ _DOCS_BASE = "https://intelout.ru/legal/"
 
 
 def _set_window_size(page: ft.Page) -> None:
+    """Size and constrain the window on desktop platforms."""
     if page.platform not in (
         ft.PagePlatform.WINDOWS,
         ft.PagePlatform.MACOS,
@@ -81,10 +82,12 @@ def main(page: ft.Page) -> None:
 
 
 def _show_consent_flow(page: ft.Page) -> None:
+    """Show the first-launch consent dialog and wait for acceptance."""
     s = [get_strings(detect_locale(page))]
     locale = [detect_locale()]
 
     def _on_accept(_e) -> None:
+        """Persist consent and start the application."""
         dlg.open = False
         write_accepted()
         page.controls.clear()
@@ -92,6 +95,7 @@ def _show_consent_flow(page: ft.Page) -> None:
         _start_app(page, s[0])
 
     def _toggle_locale(_e) -> None:
+        """Switch the consent dialog between English and Russian."""
         locale[0] = "ru" if locale[0] == "en" else "en"
         s[0] = get_strings(locale[0])
         dlg.title = ft.Text(s[0]["accept_title"], weight=ft.FontWeight.W_700)
@@ -127,6 +131,7 @@ def _show_consent_flow(page: ft.Page) -> None:
 
 
 def _dialog_content(s: dict[str, str]) -> ft.Column:
+    """Return the consent dialog body for the string table *s*."""
     return ft.Column([
         ft.Text(s["accept_body"], size=14),
         ft.Divider(height=8),
@@ -146,6 +151,7 @@ def _dialog_content(s: dict[str, str]) -> ft.Column:
 
 
 def _open_url(url: str) -> None:
+    """Open *url* in the system browser, logging failures."""
     try:
         webbrowser.open(url)
     except OSError as exc:
@@ -153,6 +159,7 @@ def _open_url(url: str) -> None:
 
 
 def _start_app(page: ft.Page, s: dict[str, str]) -> None:
+    """Apply theming and launch the main application controller."""
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.DARK
     page.padding = 0

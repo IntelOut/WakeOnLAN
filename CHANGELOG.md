@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.4] — 2026-12-10
+
+### Changed
+- Версия синхронизирована до 0.7.4 во всех источниках: `pyproject.toml`,
+  `wol_app/_version.py`, `wol_app/config.py`, `AndroidManifest.xml` и README.
+- Добавлены docstrings для всего продакшн-кода (`main.py`, `wol_app/`).
+- Документация приведена в соответствие с кодом: статус Keystore (Android
+  KeyStore / iOS Keychain с file fallback), единый активный бэкенд
+  персистентности rate-limit, структура проекта и счётчики тестов.
+
 ## [0.6.1] — 2026-12-05
 
 ### Fixed

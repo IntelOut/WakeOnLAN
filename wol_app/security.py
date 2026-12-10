@@ -29,10 +29,12 @@ _storage_backend = None
 
 
 def _counter_path(data_dir: str) -> str:
+    """Return the path to the persisted failure-counter file."""
     return os.path.join(data_dir, _COUNTER_FILE)
 
 
 def _read_from_file(data_dir: str) -> tuple[int, float]:
+    """Read the failure count and timestamp from disk."""
     path = _counter_path(data_dir)
     if not os.path.exists(path):
         return 0, 0.0
@@ -46,6 +48,7 @@ def _read_from_file(data_dir: str) -> tuple[int, float]:
 
 
 def _write_to_file(data_dir: str, count: int, ts: float) -> None:
+    """Atomically persist the failure count and timestamp."""
     import tempfile
     try:
         os.makedirs(data_dir, exist_ok=True)
@@ -106,6 +109,7 @@ def set_storage_backend(backend) -> None:
 
 
 def _ensure_cached(data_dir: str) -> None:
+    """Populate the in-memory cache for *data_dir* if missing."""
     with _cache_lock:
         if data_dir not in _cache:
             count, ts = _read_counter(data_dir)
