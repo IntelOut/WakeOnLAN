@@ -111,6 +111,23 @@ class TestFileFallback:
         ks = KeyStore(tmp_dir)
         assert not ks.is_hardware_backed
 
+    def test_loads_legacy_salt_and_migrates(self, tmp_dir):
+        with open(os.path.join(tmp_dir, ".salt"), "wb") as f:
+            f.write(b"s" * 32)
+        ks = KeyStore(tmp_dir)
+        assert ks.load("salt") == b"s" * 32
+        assert os.path.exists(os.path.join(tmp_dir, ".keystore", "salt.json"))
+
+    def test_loads_legacy_backup_salt(self, tmp_dir):
+        with open(os.path.join(tmp_dir, ".salt.backup"), "wb") as f:
+            f.write(b"b" * 32)
+        assert KeyStore(tmp_dir).load("salt.backup") == b"b" * 32
+
+    def test_loads_legacy_hwid(self, tmp_dir):
+        with open(os.path.join(tmp_dir, ".hwid"), "wb") as f:
+            f.write(b"a" * 64)
+        assert KeyStore(tmp_dir).load("hwid") == b"a" * 64
+
 
 class TestAndroidKeystoreBackend:
     """Tests for _AndroidKeystore backend (via direct instantiation)."""

@@ -2,6 +2,8 @@
 import hashlib
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from wol_app.hwid import (
     _android_id,
     _collect_system_seed,
@@ -14,6 +16,8 @@ from wol_app.hwid import (
     _write_cached,
     get_stable_hwid,
 )
+
+pytestmark = pytest.mark.usefixtures("patched_storage")
 
 
 def _clear_hwid_from_keystore():

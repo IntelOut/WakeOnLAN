@@ -8,6 +8,8 @@ import pytest
 
 from wol_app import crypto
 
+pytestmark = pytest.mark.usefixtures("patched_storage")
+
 
 @pytest.fixture
 def data_dir():

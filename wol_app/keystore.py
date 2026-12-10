@@ -29,6 +29,13 @@ logger = logging.getLogger(__name__)
 
 _KEYSTORE_DIR = ".keystore"
 
+_LEGACY_FILES = {
+    "salt": ".salt",
+    "salt.backup": ".salt.backup",
+    "hwid": ".hwid",
+    "hwid.backup": ".hwid.backup",
+}
+
 # ── Optional passphrase mode ──────────────────────────────────────────────
 
 _PASSPHRASE_KEY_CTX: bytes | None = None
@@ -162,7 +169,7 @@ class _FileFallback(_Backend):
     def load(self, name: str) -> bytes | None:
         path = self._path(name)
         if not os.path.exists(path):
-            return None
+            return self._load_legacy(name, path)
         try:
             with open(path, encoding="utf-8") as f:
                 payload = json.load(f)
@@ -171,6 +178,35 @@ class _FileFallback(_Backend):
         except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
             logger.warning("Failed to load keystore entry %s: %s", name, exc)
             return None
+
+    def _load_legacy(self, name: str, target: str) -> bytes | None:
+        """Import an entry from the pre-v0.6 flat-file layout.
+
+        Older versions kept ``.salt``/``.hwid`` directly in the data
+        directory.  When no KeyStore entry exists yet, read those files
+        and copy them into ``<data_dir>/.keystore/<name>.json`` so that
+        data encrypted before the KeyStore migration still decrypts.
+        """
+        legacy_name = _LEGACY_FILES.get(name)
+        if not legacy_name:
+            return None
+        legacy_path = os.path.join(self._data_dir, legacy_name)
+        try:
+            with open(legacy_path, "rb") as f:
+                material = f.read()
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            logger.warning("Failed to read legacy keystore file %s: %s", legacy_path, exc)
+            return None
+        if not material:
+            return None
+        try:
+            self.store(name, material)
+            logger.info("Migrated legacy keystore entry %s to %s", legacy_path, target)
+        except OSError as exc:
+            logger.warning("Failed to migrate legacy keystore entry %s: %s", legacy_path, exc)
+        return material
 
     def delete(self, name: str) -> None:
         path = self._path(name)

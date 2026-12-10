@@ -80,12 +80,18 @@ class TestDataDir:
                     os.environ.pop("WOL_DATA_DIR", None)
 
     def test_home_fallback_to_project_root(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch("os.path.expanduser", return_value=tmp):
-                with patch("os.makedirs", side_effect=[PermissionError("denied"), None]):
-                    result = data_dir()
-                    assert ".wol_data" in result
-                    clear_cache()
+        old = os.environ.pop("WOL_DATA_DIR", None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                with patch("os.path.expanduser", return_value=tmp):
+                    with patch("os.makedirs", side_effect=[PermissionError("denied"), None]):
+                        result = data_dir()
+                        assert ".wol_data" in result
+                        clear_cache()
+        finally:
+            if old is not None:
+                os.environ["WOL_DATA_DIR"] = old
+            clear_cache()
 
     def test_clear_cache_clears(self):
         with tempfile.TemporaryDirectory() as tmp:
