@@ -18,9 +18,13 @@ logger = logging.getLogger(__name__)
 _EN: dict[str, str] = {
     "accept": "Accept",
     "accept_title": "User Agreement",
-    "accept_body": "By using this app, you agree to the\n"
-                   "License Agreement and Privacy Policy.",
+    "accept_body": "Review the documents and explicitly accept both items below to continue.",
+    "accept_terms": "I accept the User Agreement and License Agreement",
+    "accept_data": "I consent to local processing of data as described in the Privacy Policy",
+    "decline": "Decline and exit",
+    "accept_error": "Could not save your consent. Nothing was accepted; try again.",
     "accept_license": "View License Agreement",
+    "accept_user_agreement": "View User Agreement",
     "accept_privacy": "View Privacy Policy",
 
     "mac": "MAC address",
@@ -66,16 +70,21 @@ _EN: dict[str, str] = {
     "revoke_consent": "Revoke Consent",
     "revoke_consent_title": "Revoke Consent & Delete Data",
     "revoke_consent_body": "This will permanently delete all saved device data, encryption keys, and crash logs. The app will restart and ask you to accept the agreement again. Continue?",
-    "consent_revoked": "Consent revoked, all data deleted",
+    "consent_revoked": "Consent revoked; application data cleanup completed",
+    "consent_cleanup_failed": "Consent was revoked, but some data could not be deleted. Remove it manually or retry.",
     "contact_operator": "Contact: privacy@intelout.ru",
 }
 
 _RU: dict[str, str] = {
     "accept": "Принять",
     "accept_title": "Пользовательское соглашение",
-    "accept_body": "Используя приложение, вы соглашаетесь с\n"
-                   "Лицензионным соглашением и Политикой конфиденциальности.",
+    "accept_body": "Ознакомьтесь с документами и отдельно подтвердите оба пункта, чтобы продолжить.",
+    "accept_terms": "Принимаю пользовательское и лицензионное соглашения",
+    "accept_data": "Согласен на локальную обработку данных согласно политике конфиденциальности",
+    "decline": "Отказаться и выйти",
+    "accept_error": "Не удалось сохранить согласие. Оно не принято. Попробуйте ещё раз.",
     "accept_license": "Посмотреть лицензионное соглашение",
+    "accept_user_agreement": "Посмотреть пользовательское соглашение",
     "accept_privacy": "Посмотреть политику конфиденциальности",
 
     "mac": "MAC-адрес",
@@ -121,7 +130,8 @@ _RU: dict[str, str] = {
     "revoke_consent": "Отозвать согласие",
     "revoke_consent_title": "Отзыв согласия и удаление данных",
     "revoke_consent_body": "Все сохранённые устройства, ключи шифрования и crash-log будут безвозвратно удалены. Приложение перезапустится и запросит принятие согласия заново. Продолжить?",
-    "consent_revoked": "Согласие отозвано, все данные удалены",
+    "consent_revoked": "Согласие отозвано, очистка данных приложения завершена",
+    "consent_cleanup_failed": "Согласие отозвано, но не все данные удалось удалить. Очистите их вручную или повторите попытку.",
     "contact_operator": "Контакты: privacy@intelout.ru",
 }
 

@@ -1,0 +1,59 @@
+name: Validate legal pages
+
+on:
+  pull_request:
+    paths:
+      - "PRIVACY_POLICY.md"
+      - "USER_AGREEMENT.md"
+      - "LICENSE"
+      - "assets/PRIVACY_POLICY.html"
+      - "assets/USER_AGREEMENT.html"
+      - "assets/LICENSE.html"
+      - ".github/workflows/validate-legal.yml"
+  push:
+    branches: [main]
+    paths:
+      - "PRIVACY_POLICY.md"
+      - "USER_AGREEMENT.md"
+      - "LICENSE"
+      - "assets/PRIVACY_POLICY.html"
+      - "assets/USER_AGREEMENT.html"
+      - "assets/LICENSE.html"
+      - ".github/workflows/validate-legal.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate HTML and key claims
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class DocumentParser(HTMLParser):
+              pass
+
+          pages = (
+              Path("assets/PRIVACY_POLICY.html"),
+              Path("assets/USER_AGREEMENT.html"),
+              Path("assets/LICENSE.html"),
+          )
+          for page in pages:
+              parser = DocumentParser()
+              parser.feed(page.read_text(encoding="utf-8"))
+              parser.close()
+
+          privacy = pages[0].read_text(encoding="utf-8").lower()
+          assert "hardware backing is not guaranteed" in privacy
+          assert "crash logs may contain data from exception messages" in privacy
+          assert "does not contain personal data" not in privacy
+          print("Legal HTML and privacy claims validated")
+          PY

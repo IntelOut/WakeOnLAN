@@ -1,6 +1,6 @@
 # Пользовательское соглашение / User Agreement
 
-**Последнее обновление / Last updated: 5 декабря 2026 г.**
+**Последнее обновление / Last updated: 27 декабря 2026 г.**
 
 ---
 
@@ -13,9 +13,13 @@
 (далее — «Пользователь») мобильного приложения **WakeOnLAN** (далее —
 «Приложение»).
 
-1.2. Используя Приложение, Пользователь подтверждает, что ознакомился
-с условиями настоящего Соглашения, Лицензионного соглашения (LICENSE),
-Политики конфиденциальности (PRIVACY_POLICY.md) и принимает их.
+1.2. До запуска основного интерфейса Пользователь отдельно подтверждает принятие
+настоящего Пользовательского соглашения и Лицензионного соглашения, а также
+даёт согласие на локальную обработку данных согласно Политике конфиденциальности.
+Оба пункта подтверждения изначально не отмечены. Без обеих отметок основной
+интерфейс не запускается. Отказ или закрытие диалога не сохраняются как согласие.
+Маркетинговое согласие не запрашивается, поскольку Приложение не выполняет
+маркетинговую обработку.
 
 1.3. Полный текст Лицензионного соглашения находится в файле
 [LICENSE](https://intelout.ru/legal/LICENSE.html).
@@ -100,9 +104,12 @@
 (the "Rightholder") and the user (the "User") of the **WakeOnLAN** mobile
 application (the "App").
 
-1.2. By using the App, the User confirms they have read and accept the terms
-of this Agreement, the License Agreement (LICENSE), and the Privacy Policy
-(PRIVACY_POLICY.md).
+1.2. Before the main interface starts, the User separately confirms acceptance
+of this User Agreement and the License Agreement and consents to local data
+processing as described in the Privacy Policy. Both checkboxes are unchecked by
+default. Without both choices, the main interface does not start. Declining or
+dismissing the dialog is not recorded as consent. No marketing consent is
+requested because the App does not perform marketing processing.
 
 1.3. The full License Agreement is located in the
 [LICENSE](https://intelout.ru/legal/LICENSE.html) file.

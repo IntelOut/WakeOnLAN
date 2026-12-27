@@ -1,6 +1,6 @@
 # Политика конфиденциальности / Privacy Policy
 
-**Последнее обновление / Last updated: 5 декабря 2026 г.**
+**Последнее обновление / Last updated: 27 декабря 2026 г.**
 
 ---
 
@@ -41,6 +41,15 @@
 - ст. 1286 ГК РФ — лицензионный договор (исполнение договора, стороной которого является субъект ПД);
 - п. 2 ч. 1 ст. 6 152-ФЗ — обработка необходима для достижения целей, предусмотренных международным договором Российской Федерации или законом.
 
+### 4.1. Получение согласия в приложении
+
+До запуска основного интерфейса пользователь отдельно подтверждает принятие
+пользовательского и лицензионного соглашений и согласие на описанную в этой
+Политике локальную обработку данных. Оба пункта изначально не отмечены.
+Без обеих отметок приложение не запускает основной интерфейс и не сохраняет
+согласие. Маркетинговое согласие не запрашивается: приложение не выполняет
+маркетинговую обработку. Отказ или закрытие диалога не считаются согласием.
+
 ### 5. Категории субъектов и состав персональных данных
 
 **Категории субъектов:** Пользователи мобильного приложения WakeOnLAN (дееспособные физические лица).
@@ -73,7 +82,7 @@
 1. **Локальное хранение в зашифрованном виде** — все данные устройств (MAC-адреса, имена, порты) шифруются алгоритмом AES-256-GCM (ключ = PBKDF2-HMAC-SHA256 от HWID + случайная соль, 100k итераций) перед записью на диск.
 2. **Хранение ключевого материала**: используется Android Keystore или iOS Keychain при доступности API. Иначе используется файловое хранилище. Аппаратная защита не гарантируется; без парольного слоя файловое хранилище доступно тому, кто имеет доступ к каталогу.
 3. **Сетевое взаимодействие** — Приложение отправляет только UDP broadcast-пакеты в локальную сеть. Данные не передаются на внешние серверы.
-4. **Логирование ошибок**: crash-log записывается локально в `crash.log`. Трассировка и текст исключения могут содержать введенные данные или пути; перед передачей проверьте содержимое лога.
+4. **Логирование ошибок**: crash-log записывается локально в `crash.log`. Трассировка и текст исключения могут содержать введенные данные или пути; перед передачей проверьте содержимое лога. Лог не отправляется автоматически.
 
 **Автоматизированная обработка** — все ПД обрабатываются исключительно автоматически, без участия человека.
 
@@ -83,11 +92,11 @@
 
 | Тип данных | Срок хранения | Порядок уничтожения |
 |---|---|---|
-| Данные устройств (MAC, имя, порт) | До удаления Пользователем или удаления Приложения | Удаляются при удалении устройства из списка или при удалении Приложения |
-| HWID (кэш) | До удаления Приложения | Удаляется при удалении Приложения |
-| Соль шифрования | До удаления Приложения | Удаляется при удалении Приложения |
-| Crash-log | До очистки Пользователем из диалога Приложения | Пользователь может очистить лог через UI или удалением файла `crash.log` |
-| Rate-limit счётчики | До удаления Приложения (переживают перезапуск) | Удаляются при удалении Приложения |
+| Данные устройств (MAC, имя, порт) | До удаления Пользователем или деинсталляции | Удаляются при удалении устройства из списка или при удалении Приложения; резервные копии зависят от платформы |
+| HWID (кэш) | До удаления пользователем или Приложения | Удаляется при отзыве согласия; деинсталляция зависит от платформы |
+| Соль шифрования | До удаления пользователем или Приложения | Удаляется при отзыве согласия; деинсталляция зависит от платформы |
+| Crash-log | До очистки Пользователем из диалога Приложения или отзыва согласия | Пользователь может очистить лог через UI или отзыв согласия |
+| Rate-limit счётчики | До удаления пользователем или Приложения | Удаляются при отзыве согласия |
 
 Фактическое удаление при деинсталляции зависит от платформы: Keychain, резервные копии и desktop-каталоги могут сохраняться. Для очистки используйте отзыв согласия до удаления приложения.
 
@@ -103,7 +112,7 @@
 
 **Механизм реализации прав:**
 
-- **Отзыв согласия и удаление данных:** Пользователь может отозвать согласие на обработку ПД через встроенную функцию «Отозвать согласие» в настройках Приложения, которая удаляет все локальные данные устройств и ключевой материал. Также для удаления достаточно удалить Приложение с устройства.
+- **Отзыв согласия и удаление данных:** Пользователь может отозвать согласие через встроенную функцию «Отозвать согласие». Приложение удаляет маркер согласия и пытается очистить принадлежащие ему локальные файлы, ключевой материал, счётчики и кэш. Если очистка завершается частично, приложение сообщает об этом, остаётся заблокированным экраном согласия и не продолжает работу без нового согласия. Деинсталляция не гарантирует удаление Keychain/резервных копий на каждой платформе.
 - **Удаление отдельных записей:** Пользователь может удалить отдельное устройство из списка через интерфейс Приложения (с подтверждением).
 - **Запрос информации:** Для получения информации об обработке ПД Пользователь может обратиться по контактному email [privacy@intelout.ru](mailto:privacy@intelout.ru). Ответ предоставляется в течение 30 дней.
 
@@ -231,17 +240,26 @@ PD is processed by the following methods:
 
 **Automated processing** — all PD is processed solely by automated means, without human intervention.
 
+### 4.1. In-app consent
+
+Before the main interface starts, the user separately confirms acceptance of the
+User and License Agreements and consents to the local processing described in
+this Policy. Both checkboxes are unchecked by default. Without both choices, the
+app does not start its main interface or record consent. No marketing consent is
+requested because the app does not perform marketing processing. Declining or
+dismissing the dialog is not treated as consent.
+
 **No cross-border data transfer.** The App does not transfer PD to foreign countries, does not use foreign servers or cloud services for PD processing or storage.
 
 ### 7. Retention Periods and Deletion Procedures
 
 | Data Type | Retention Period | Deletion Procedure |
 |---|---|---|
-| Device data (MAC, name, port) | Until deleted by User or App uninstall | Deleted when device is removed from list or App is uninstalled |
-| HWID (cache) | Until App uninstall | Deleted on App uninstall |
-| Encryption salt | Until App uninstall | Deleted on App uninstall |
-| Crash log | Until cleared by User via App dialog | User can clear log via UI or delete `crash.log` |
-| Rate-limit counters | Until App uninstall (survive restart) | Deleted on App uninstall |
+| Device data (MAC, name, port) | Until deleted by User or app uninstall | Deleted when device is removed or consent is withdrawn; platform backups may persist |
+| HWID (cache) | Until deleted by User or app uninstall | Deleted on consent withdrawal; uninstall retention depends on platform |
+| Encryption salt | Until deleted by User or app uninstall | Deleted on consent withdrawal; uninstall retention depends on platform |
+| Crash log | Until cleared by User or consent withdrawal | User can clear it via UI or withdraw consent |
+| Rate-limit counters | Until deleted by User or app uninstall | Deleted on consent withdrawal |
 
 Uninstall behavior depends on the platform: Keychain items, backups and desktop directories may persist. Use consent withdrawal before uninstalling to remove app data.
 
@@ -257,7 +275,7 @@ Under Articles 14–22 of 152-FZ, the User has the right:
 
 **Mechanism for exercising rights:**
 
-- **Consent withdrawal and data deletion:** The User can withdraw consent via the built-in "Revoke Consent" function in App settings, which deletes all local device data and key material. Uninstalling the App also achieves this.
+- **Consent withdrawal and data deletion:** The User can withdraw consent via the built-in "Revoke Consent" function. The App removes the consent marker and attempts to delete its local files, key material, counters, and cache. If cleanup is partial, the App reports it, remains blocked at the consent screen, and does not continue without renewed consent. Uninstall does not guarantee deletion of Keychain items or backups on every platform.
 - **Deleting individual records:** The User can delete individual devices from the list through the App interface (with confirmation).
 - **Information request:** To obtain information about PD processing, the User may contact [privacy@intelout.ru](mailto:privacy@intelout.ru). A response is provided within 30 days.
 

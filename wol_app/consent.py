@@ -16,13 +16,18 @@ def check_accepted() -> bool:
 
 
 def write_accepted() -> None:
-    """Persist the consent acceptance marker."""
+    """Persist the consent marker or fail without allowing app startup."""
     try:
         os.makedirs(data_dir(), exist_ok=True)
-        with open(os.path.join(data_dir(), _CONSENT_FILE), "w", encoding="utf-8") as f:
+        with open(os.path.join(data_dir(), _CONSENT_FILE), "x", encoding="utf-8") as f:
             f.write("1")
-    except OSError as exc:
-        logger.warning("Failed to persist consent: %s", exc)
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        return
+    except OSError:
+        logger.exception("Failed to persist consent")
+        raise
 
 
 def revoke_and_clean_data() -> None:

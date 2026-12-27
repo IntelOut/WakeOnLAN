@@ -617,7 +617,9 @@ class WolApp:
             revoke_and_clean_data()
         except Exception as exc:
             logger.exception("Consent revocation failed: %s", exc)
-            self._show_snack(f"Revoke error: {exc}", True)
+            self._show_snack(self.s["consent_cleanup_failed"], True)
+            # The consent marker may already be removed; never keep the app usable.
+            self.page.run_task(self._restart_to_consent)
             return
         self._show_snack(self.s["consent_revoked"])
         self.page.run_task(self._restart_to_consent)

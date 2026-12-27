@@ -25,7 +25,7 @@
 
 <h1>Политика конфиденциальности / Privacy Policy</h1>
 
-<p><strong>Последнее обновление / Last updated: 5 декабря 2026 г.</strong></p>
+<p><strong>Последнее обновление / Last updated: 27 декабря 2026 г.</strong></p>
 
 <hr>
 
@@ -55,26 +55,29 @@
 <h3>4. Правовые основания</h3>
 <p>п. 1 ч. 1 ст. 6 152-ФЗ (согласие), ст. 1286 ГК РФ (лицензионный договор), п. 2 ч. 1 ст. 6 152-ФЗ.</p>
 
+<h3>4.1. Получение согласия в приложении</h3>
+<p>До запуска основного интерфейса пользователь отдельно подтверждает принятие пользовательского и лицензионного соглашений и согласие на описанную в этой Политике локальную обработку данных. Оба пункта изначально не отмечены. Без обеих отметок приложение не запускает основной интерфейс и не сохраняет согласие. Маркетинговое согласие не запрашивается: приложение не выполняет маркетинговую обработку. Отказ или закрытие диалога не считаются согласием.</p>
+
 <h3>5. Состав обрабатываемых данных</h3>
 <p><strong>Категории субъектов:</strong> Пользователи Приложения (дееспособные физические лица).</p>
 <p><strong>Данные:</strong> MAC-адреса, имена устройств, порты (вводятся добровольно); HWID (SHA-256 хеш); соль шифрования (32 байта).</p>
 <p>Приложение НЕ обрабатывает ФИО, паспортные данные, адреса, геолокацию, биометрию, платёжные данные.</p>
 
 <h3>6. Способы обработки</h3>
-<p>Локальное AES-256-GCM шифрование, Android Keystore / iOS Keychain или файловое хранилище. Аппаратная защита не гарантируется. Локальный crash-лог может содержать данные из текста исключения.</p>
+<p>Локальное AES-256-GCM шифрование, Android Keystore / iOS Keychain или файловое хранилище. Аппаратная защита не гарантируется. Локальный crash-лог может содержать данные из текста исключения и не отправляется автоматически.</p>
 <p><strong>Трансграничная передача не осуществляется.</strong></p>
 
 <h3>7. Сроки хранения</h3>
 <table>
   <tr><th>Данные</th><th>Срок</th></tr>
-  <tr><td>Данные устройств</td><td>До удаления пользователем или удаления Приложения</td></tr>
-  <tr><td>HWID, соль</td><td>До удаления Приложения</td></tr>
+  <tr><td>Данные устройств</td><td>До удаления пользователем или деинсталляции; сохранение резервных копий зависит от платформы</td></tr>
+  <tr><td>HWID, соль</td><td>До удаления пользователем или деинсталляции; системное хранилище может сохраняться</td></tr>
   <tr><td>Crash-log</td><td>До очистки пользователем</td></tr>
 </table>
 
 <h3>8. Права субъекта ПД</h3>
 <p>Пользователь имеет право на: получение информации, отзыв согласия, удаление данных, уточнение, обжалование.</p>
-<p><strong>Отзыв согласия:</strong> через Приложение (функция "Отозвать согласие") или удаление Приложения.</p>
+<p><strong>Отзыв согласия:</strong> через Приложение (функция "Отозвать согласие"). Приложение удаляет маркер согласия и пытается очистить принадлежащие ему локальные файлы, ключевой материал, счетчики и кэш. При частичной ошибке приложение сообщает об этом, остаётся на экране согласия и не продолжает работу без нового согласия. Деинсталляция не гарантирует удаление Keychain или резервных копий на каждой платформе.</p>
 <p><strong>Контакты:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
 
 <h3>9. HWID</h3>
@@ -106,20 +109,23 @@
 <h3>4. Data Composition</h3>
 <p>MAC addresses, device names, ports (voluntary); HWID (SHA-256 hash); encryption salt (32 bytes). NOT processed: name, passport, geolocation, biometrics, payments.</p>
 
+<h3>4.1. In-app consent</h3>
+<p>Before the main interface starts, the user separately confirms acceptance of the User and License Agreements and consents to the local processing described in this Policy. Both checkboxes are unchecked by default. Without both choices, the app does not start its main interface or record consent. No marketing consent is requested because the app does not perform marketing processing. Declining or dismissing the dialog is not treated as consent.</p>
+
 <h3>5. Processing Methods</h3>
-<p>Local AES-256-GCM encryption, Android Keystore / iOS Keychain or file storage. Hardware backing is not guaranteed. Local crash logs may contain data from exception messages.</p>
+<p>Local AES-256-GCM encryption, Android Keystore / iOS Keychain or file storage. Hardware backing is not guaranteed. Local crash logs may contain data from exception messages and are not sent automatically.</p>
 <p><strong>No cross-border data transfer.</strong></p>
 
 <h3>6. Retention</h3>
 <table>
   <tr><th>Data</th><th>Term</th></tr>
-  <tr><td>Device data</td><td>Until deleted by User or App uninstall</td></tr>
-  <tr><td>HWID, salt</td><td>Until App uninstall</td></tr>
+  <tr><td>Device data</td><td>Until deleted by User or App uninstall; platform retention may vary</td></tr>
+  <tr><td>HWID, salt</td><td>Until deleted by User or App uninstall; platform retention may vary</td></tr>
   <tr><td>Crash log</td><td>Until cleared by User</td></tr>
 </table>
 
 <h3>7. Subject Rights</h3>
-<p>Right to: information, withdraw consent, delete data, rectify, appeal. <strong>Consent withdrawal:</strong> via App ("Revoke Consent") or uninstall. <strong>Contact:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
+<p>Right to: information, withdraw consent, delete data, rectify, appeal. <strong>Consent withdrawal:</strong> via App ("Revoke Consent"). The app removes the consent marker and attempts to delete its local files, key material, counters and cache. If cleanup is partial, it reports this, stays at the consent screen and does not continue without renewed consent. Uninstall does not guarantee deletion of Keychain items or backups on every platform. <strong>Contact:</strong> <a href="mailto:privacy@intelout.ru">privacy@intelout.ru</a></p>
 
 <h3>8. HWID</h3>
 <p>Derived identifier (SHA-256 hash) used exclusively for local encryption. Not transmitted, cannot identify the user.</p>

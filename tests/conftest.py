@@ -32,6 +32,10 @@ def _isolate_data_dir():
 @pytest.fixture
 def patched_storage():
     """Point storage to a temporary directory and clean up afterwards."""
+    from wol_app import ratelimit, security
+
+    ratelimit.set_storage_backend(None)
+    security.set_storage_backend(None)
     old = os.environ.get("WOL_DATA_DIR")
     tmp = tempfile.mkdtemp(prefix="wol_test_")
     os.environ["WOL_DATA_DIR"] = tmp
@@ -42,3 +46,5 @@ def patched_storage():
     else:
         os.environ.pop("WOL_DATA_DIR", None)
     clear_paths_cache()
+    ratelimit.set_storage_backend(None)
+    security.set_storage_backend(None)

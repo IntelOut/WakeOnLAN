@@ -61,11 +61,6 @@ def main(page: ft.Page) -> None:
     """Configure the page and launch the WolApp UI."""
     setup_crash_handler()
 
-    passphrase = os.environ.get("WOL_PASSPHRASE")
-    if passphrase:
-        set_passphrase(passphrase, data_dir())
-    os.environ.pop("WOL_PASSPHRASE", None)
-
     page.title = "WakeOnLAN"
     page.theme_mode = ft.ThemeMode.DARK
     page.padding = 0
@@ -79,7 +74,15 @@ def main(page: ft.Page) -> None:
     if not check_accepted():
         _show_consent_flow(page)
         return
+    _configure_passphrase()
     _start_app(page, s)
+
+
+def _configure_passphrase() -> None:
+    """Initialize optional key protection only after consent is accepted."""
+    passphrase = os.environ.pop("WOL_PASSPHRASE", None)
+    if passphrase:
+        set_passphrase(passphrase, data_dir())
 
 
 def _show_consent_flow(page: ft.Page) -> None:
@@ -87,21 +90,49 @@ def _show_consent_flow(page: ft.Page) -> None:
     s = [get_strings(detect_locale(page))]
     locale = [detect_locale()]
 
+    terms_accepted = ft.Checkbox(label=s[0]["accept_terms"], value=False)
+    data_accepted = ft.Checkbox(label=s[0]["accept_data"], value=False)
+    consent_error = ft.Text("", color=ft.Colors.RED_400, size=12)
+
     def _on_accept(_e) -> None:
-        """Persist consent and start the application."""
+        """Persist explicit consent and start only when both choices are checked."""
+        if not terms_accepted.value or not data_accepted.value:
+            consent_error.value = s[0]["accept_error"]
+            page.update()
+            return
+        try:
+            write_accepted()
+        except OSError:
+            consent_error.value = s[0]["accept_error"]
+            page.update()
+            return
         dlg.open = False
-        write_accepted()
         page.controls.clear()
         page.update()
+        _configure_passphrase()
         _start_app(page, s[0])
+
+    async def _on_decline(_e) -> None:
+        """Close the app without persisting consent or starting the UI."""
+        dlg.open = False
+        page.update()
+        await page.window.close()
+
+    async def _on_dismiss(_e) -> None:
+        """Treat back/outside dismissal as refusal, never as acceptance."""
+        if not check_accepted():
+            await _on_decline(_e)
 
     def _toggle_locale(_e) -> None:
         """Switch the consent dialog between English and Russian."""
         locale[0] = "ru" if locale[0] == "en" else "en"
         s[0] = get_strings(locale[0])
         dlg.title = ft.Text(s[0]["accept_title"], weight=ft.FontWeight.W_700)
-        dlg.content = _dialog_content(s[0])
-        dlg.actions = [ft.TextButton(s[0]["accept"], on_click=_on_accept)]
+        dlg.actions = [
+            ft.TextButton(s[0]["decline"], on_click=_on_decline),
+            ft.TextButton(s[0]["accept"], on_click=_on_accept),
+        ]
+        dlg.content = _dialog_content(s[0], terms_accepted, data_accepted, consent_error)
         locale_text.value = locale[0].upper()
         page.update()
 
@@ -114,9 +145,13 @@ def _show_consent_flow(page: ft.Page) -> None:
     dlg = ft.AlertDialog(
         modal=True,
         title=ft.Text(s[0]["accept_title"], weight=ft.FontWeight.W_700),
-        content=_dialog_content(s[0]),
-        actions=[ft.TextButton(s[0]["accept"], on_click=_on_accept)],
+        content=_dialog_content(s[0], terms_accepted, data_accepted, consent_error),
+        actions=[
+            ft.TextButton(s[0]["decline"], on_click=_on_decline),
+            ft.TextButton(s[0]["accept"], on_click=_on_accept),
+        ],
         actions_alignment=ft.MainAxisAlignment.END,
+        on_dismiss=_on_dismiss,
     )
     page.add(
         ft.Container(
@@ -131,8 +166,11 @@ def _show_consent_flow(page: ft.Page) -> None:
     page.update()
 
 
-def _dialog_content(s: dict[str, str]) -> ft.Column:
-    """Return the consent dialog body for the string table *s*."""
+def _dialog_content(
+    s: dict[str, str], terms_accepted: ft.Checkbox, data_accepted: ft.Checkbox,
+    consent_error: ft.Text,
+) -> ft.Column:
+    """Return the consent dialog body with separate, unchecked confirmations."""
     return ft.Column([
         ft.Text(s["accept_body"], size=14),
         ft.Divider(height=8),
@@ -142,10 +180,18 @@ def _dialog_content(s: dict[str, str]) -> ft.Column:
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
         ),
         ft.TextButton(
+            content=ft.Text(s["accept_user_agreement"], size=13, color=ft.Colors.INDIGO),
+            on_click=lambda _: _open_url(_DOCS_BASE + "USER_AGREEMENT.html"),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
+        ),
+        ft.TextButton(
             content=ft.Text(s["accept_privacy"], size=13, color=ft.Colors.INDIGO),
             on_click=lambda _: _open_url(_DOCS_BASE + "PRIVACY_POLICY.html"),
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(vertical=2)),
         ),
+        terms_accepted,
+        data_accepted,
+        consent_error,
         ft.Divider(height=4),
         ft.Text(s["contact_operator"], size=11, color=ft.Colors.GREY_500),
     ], tight=True, spacing=4)

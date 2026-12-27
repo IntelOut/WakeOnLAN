@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1] — 2026-12-27
+
+### Changed
+- Require separate, unchecked confirmations for the User/License Agreements and local data processing before app startup.
+- Declining or dismissing first-run consent exits without recording consent; failure to persist consent keeps the app blocked.
+- Initialize optional passphrase protection only after consent is accepted.
+- Keep the app on the consent screen after incomplete data cleanup and report the partial failure accurately.
+
 ## [0.8.0] — 2026-12-27
 
 ### Fixed

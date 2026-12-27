@@ -27,7 +27,8 @@
 - ProgressRing при отправке, SnackBar с результатом всех операций
 - Асинхронная отправка с таймаутом 10с
 - Crash-log: перехват и просмотр ошибок через long-press на иконке, очистка из диалога
-- Отзыв согласия на обработку ПД с удалением всех локальных данных
+- Первый запуск требует отдельных, изначально пустых подтверждений соглашений и локальной обработки данных; отказ не сохраняется как согласие
+- Отзыв согласия на обработку ПД с удалением принадлежащих приложению данных и сообщением о частичной ошибке очистки
 - Отображение версии приложения в хэдере под подзаголовком
 - Локализация: английский + русский (автоопределение + ручной переключатель)
 - Десктопная иконка окна, адаптивные иконки для Android
@@ -70,9 +71,9 @@ LICENSE                    # Лицензионное соглашение (EULA
 PRIVACY_POLICY.md          # Политика конфиденциальности (двуязычная, 152-ФЗ)
 USER_AGREEMENT.md          # Пользовательское соглашение
 assets/
-├── project.png            # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
+├── project.png            # Иконка приложения 512×512
 ├── icon.png               # Копия project.png
-├── feature_graphic.png    # Графика для Google Play (1024×500)
+├── feature_graphic.png    # Промо-графика (1344×768)
 ├── icon256.png            # Иконка 256×256
 ├── PRIVACY_POLICY.html    # Политика конфиденциальности (HTML для сайта)
 ├── LICENSE.html           # Лицензионное соглашение (HTML для сайта)
@@ -84,6 +85,8 @@ app/src/main/
 .github/workflows/
 ├── test.yml               # CI: ruff → mypy → pylint → pytest + coverage
 ├── build-aab.yml          # Сборка AAB (manual dispatch)
+├── deploy-legal.yml       # FTP-публикация юридических HTML при изменении
+├── validate-legal.yml     # Проверка HTML и ключевых формулировок
 ├── build-ios.yml          # Сборка iOS (manual dispatch)
 └── release-android.yml    # Сборка APK + GitHub Release
 docs/legal/
@@ -92,7 +95,8 @@ tests/
 ├── conftest.py            # Фикстура patched_storage (tempdir + env var)
 ├── test_bench.py          # Бенчмарк derive_key() (PBKDF2, <5s)
 ├── test_config.py         # Версия приложения (формат X.Y.Z)
-├── test_consent.py        # Согласие на обработку ПД (8)
+├── test_consent.py        # Хранение и отзыв согласия
+├── test_consent_flow.py   # Первый запуск: отказ/принятие/ошибки записи
 ├── test_crash.py          # Crash-log read/clear (15)
 ├── test_crypto.py         # AES-256-GCM шифрование, salt, key derivation (20)
 ├── test_hwid.py           # HWID кэширование, seed, платформенные mock-тесты (39)
@@ -120,17 +124,17 @@ pip install -r requirements.txt
 
 # Android APK
 flet build apk --project WakeOnLAN \
-  --build-version 0.8.0 \
+  --build-version 0.8.1 \
   --bundle-id com.intelout.wakeonlan
 
 # Android AAB
 flet build aab --project WakeOnLAN \
-  --build-version 0.8.0 \
+  --build-version 0.8.1 \
   --bundle-id com.intelout.wakeonlan
 
 # Windows desktop
 flet build windows --project WakeOnLAN \
-  --build-version 0.8.0
+  --build-version 0.8.1
 
 APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build/windows/`.
 
@@ -142,13 +146,31 @@ APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build
 - `ANDROID_KEYSTORE_PASSWORD` — пароль keystore
 - `ANDROID_KEY_ALIAS` — псевдоним ключа
 - `ANDROID_KEY_PASSWORD` — пароль ключа
+- `FTP_SERVER` — hostname FTP/FTPS сервера сайта (без схемы и пути)
+- `FTP_USERNAME` — FTP user
+- `FTP_PASSWORD` — FTP password
+- `FTP_REMOTE_DIR` — удалённый каталог сайта, например `/public_html/legal/`
 
 # AAB (manual dispatch)
-gh workflow run build-aab.yml -f version=0.8.0 -f build_number=1
+gh workflow run build-aab.yml -f version=0.8.1 -f build_number=1
 
 # APK + GitHub Release (по тегу)
-git tag v0.8.0-android
-git push origin v0.8.0-android
+git tag v0.8.1-android
+git push origin v0.8.1-android
+
+# Legal pages are deployed from main when their HTML files change.
+# Configure the four FTP_* GitHub Actions secrets listed above.
+
+### First-launch consent
+
+Before the main UI starts, the user must separately check two unchecked boxes:
+acceptance of the User and License Agreements, and consent to local data
+processing. The app records acceptance only after both checks and a successful
+durable write of the consent marker. Decline, dialog dismissal, or a marker-write
+failure does not start the app or configure the optional passphrase. Withdrawal
+removes the consent marker and attempts to clear app-owned local data; a cleanup
+failure is reported and the app returns to the consent screen rather than
+continuing with consent revoked.
 
 ## Тестирование
 
@@ -164,6 +186,18 @@ mypy main.py wol_app/
 pylint main.py wol_app/ tests/
 
 ## Безопасность
+
+### Согласие при первом запуске
+
+До запуска основного интерфейса пользователь отдельно отмечает два пустых по
+умолчанию пункта: принятие пользовательского и лицензионного соглашений и
+согласие на локальную обработку данных по политике конфиденциальности.
+Маркетинговое согласие не запрашивается, так как маркетинга в приложении нет.
+Кнопка «Принять» не продолжает без обеих отметок. Отказ, системное закрытие
+диалога и ошибка сохранения маркера не запускают приложение; парольная защита
+ключей также не инициализируется до принятия. Отзыв согласия удаляет маркер и
+запускает очистку принадлежащих приложению данных; при частичной ошибке
+пользователь уведомляется и возвращается к экрану согласия.
 
 - **Шифрование данных**: MAC-адреса и имена устройств шифруются AES-256-GCM
   перед записью на диск. Ключ выводится из стабильного HWID (зависит от платформы:
@@ -192,7 +226,7 @@ pylint main.py wol_app/ tests/
 - **Rate-limiting дешифрования**: После 5 последовательных неудачных попыток
   дешифрования (например, из-за смены HWID) дальнейшие попытки блокируются
   на 60 секунд. Счётчик сохраняется в файл или в Flet `client_storage`
-  (один активный бэкенд; `client_storage` переживает переустановку приложения).
+  (один активный бэкенд; сохранность после переустановки зависит от платформы).
   Сохранение новых устройств также блокируется, чтобы
   предотвратить случайную потерю существующих данных.
 - **Rate-limiting отправки**: Не более 10 попыток отправки UDP-пакетов за скользящие 60 секунд. Один вызов отправляет 3 пакета и атомарно резервирует 3 места до отправки. Ошибки и отмена не возвращают резерв, поскольку часть пакетов уже могла уйти. Поэтому в пустом окне разрешены 3 вызова; оставшегося одного места недостаточно для следующего вызова. Синхронизация действует в пределах процесса.
@@ -210,6 +244,14 @@ pylint main.py wol_app/ tests/
 - **Обработка ошибок**: Все сетевые ошибки обрабатываются с выводом сообщения
   пользователю через SnackBar. Unhandled exceptions записываются в crash.log
   через `sys.excepthook` (исходный хук сохраняется и вызывается после записи).
+
+### Публикация юридических страниц
+
+Изменения в `assets/PRIVACY_POLICY.html`, `assets/USER_AGREEMENT.html` или
+`assets/LICENSE.html`, попавшие в `main`, автоматически запускают workflow
+`.github/workflows/deploy-legal.yml`. Он загружает только эти три HTML-файла
+по FTPS в каталог, заданный секретом `FTP_REMOTE_DIR`. Workflow можно запустить
+вручную через GitHub Actions. Не задавайте FTP-пароли в файлах репозитория.
 
 ### Модель угроз
 

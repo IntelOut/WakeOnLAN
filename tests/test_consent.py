@@ -16,6 +16,17 @@ class TestConsent:
         write_accepted()
         assert check_accepted() is True
 
+    def test_write_failure_does_not_accept(self, patched_storage, monkeypatch):
+        from wol_app import consent
+
+        def fail(*args, **kwargs):
+            raise PermissionError("read only")
+
+        monkeypatch.setattr("builtins.open", fail)
+        with pytest.raises(PermissionError):
+            consent.write_accepted()
+        assert check_accepted() is False
+
     def test_revoke_clears_consent(self, patched_storage):
         write_accepted()
         assert check_accepted() is True
