@@ -1,6 +1,8 @@
 """Tests for consent management."""
 import os
 
+import pytest
+
 from wol_app.consent import check_accepted, revoke_and_clean_data, write_accepted
 
 
@@ -56,3 +58,22 @@ class TestConsent:
         revoke_and_clean_data()
         assert ks.load("salt") is None
         assert ks.load("salt.backup") is None
+
+    def test_revoke_removes_legacy_and_counter_files(self, patched_storage):
+        directory = os.environ["WOL_DATA_DIR"]
+        names = (".decrypt_counter", ".wol_send_counter", ".salt", ".hwid", ".salt.backup")
+        for name in names:
+            with open(os.path.join(directory, name), "w", encoding="utf-8") as f:
+                f.write("test")
+        revoke_and_clean_data()
+        assert all(not os.path.exists(os.path.join(directory, name)) for name in names)
+
+    def test_revoke_reports_partial_failure(self, patched_storage, monkeypatch):
+        from wol_app import security
+
+        def fail(_directory):
+            raise PermissionError("denied")
+
+        monkeypatch.setattr(security, "clear_counter", fail)
+        with pytest.raises(OSError, match="Could not remove all"):
+            revoke_and_clean_data()

@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0] — 2026-12-27
+
+### Fixed
+- Prevent corrupted or undecryptable device data from being treated as an empty list and overwritten.
+- Fix Android AES-GCM tag handling, harden keystore storage, and use the iOS Security/CoreFoundation API.
+- Clean up persisted application data and rate-limit counters when consent is revoked.
+- Make WOL packet rate limiting atomic and validate MAC addresses before sending.
+- Align build workflows, dependency versions, and documentation with the supported Flet CLI.
+
 ## [0.7.4] — 2026-12-10
 
 ### Changed

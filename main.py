@@ -29,6 +29,7 @@ from wol_app.consent import check_accepted, write_accepted
 from wol_app.crash import read as read_crash
 from wol_app.crash import setup_handler as setup_crash_handler
 from wol_app.keystore import set_passphrase
+from wol_app.paths import data_dir
 from wol_app.strings import detect_locale, get_strings
 from wol_app.ui import WolApp
 
@@ -62,7 +63,7 @@ def main(page: ft.Page) -> None:
 
     passphrase = os.environ.get("WOL_PASSPHRASE")
     if passphrase:
-        set_passphrase(passphrase)
+        set_passphrase(passphrase, data_dir())
     os.environ.pop("WOL_PASSPHRASE", None)
 
     page.title = "WakeOnLAN"

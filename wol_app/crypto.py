@@ -73,14 +73,17 @@ def _load_or_generate_salt(data_dir: str) -> bytes:
 
         salt = ks.load(_SALT_BACKUP_ENTRY)
         if salt is not None:
-            ks.store(_SALT_ENTRY, salt)
+            try:
+                ks.store(_SALT_ENTRY, salt)
+            except FileExistsError:
+                pass
             return salt
 
         salt = secrets.token_bytes(32)
         ks.store(_SALT_ENTRY, salt)
         try:
             ks.store(_SALT_BACKUP_ENTRY, salt)
-        except OSError:
+        except (OSError, FileExistsError):
             pass
         return salt
 
@@ -106,7 +109,7 @@ def derive_key(data_dir: str) -> bytes:
             _stored_digest, key, ts = _key_cache[cache_key]
             if now - ts < _CACHE_TTL:
                 return key
-    seed = get_stable_hwid()
+    seed = get_stable_hwid(data_dir)
     key = hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, 100000, dklen=32)
     with _CACHE_LOCK:
         if len(_key_cache) >= _CACHE_MAX_ENTRIES:

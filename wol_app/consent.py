@@ -1,7 +1,6 @@
 """Consent management: store, check, clear, and revoke consent markers."""
 import logging
 import os
-import shutil
 
 from wol_app.paths import data_dir
 
@@ -26,43 +25,47 @@ def write_accepted() -> None:
         logger.warning("Failed to persist consent: %s", exc)
 
 
-def _remove_consent_file() -> None:
-    """Remove the consent acceptance marker file."""
-    path = os.path.join(data_dir(), _CONSENT_FILE)
-    try:
-        if os.path.exists(path):
-            os.remove(path)
-    except OSError as exc:
-        logger.warning("Failed to remove consent file: %s", exc)
-
-
 def revoke_and_clean_data() -> None:
-    """Revoke consent: delete all local data, key material, and crash log."""
-    try:
-        _remove_consent_file()
-    except OSError as exc:
-        logger.warning("Failed to remove consent: %s", exc)
-    try:
-        from wol_app.storage import clear_data
-        clear_data()
-    except Exception as exc:
-        logger.warning("Failed to clear device data: %s", exc)
-    try:
-        from wol_app.crash import clear as clear_crash
-        clear_crash()
-    except Exception as exc:
-        logger.warning("Failed to clear crash log: %s", exc)
+    """Remove application data, reporting any incomplete cleanup to the caller."""
+    from wol_app import ratelimit, security
+
+    directory = data_dir()
+    failures = []
+    for cleanup in (security.clear_counter, ratelimit.clear_history):
+        try:
+            cleanup(directory)
+        except Exception as exc:
+            failures.append(exc)
     try:
         from wol_app.hwid import _keystore
         ks = _keystore()
         for entry in ("hwid", "hwid.backup", "salt", "salt.backup"):
-            ks.delete(entry)
+            try:
+                ks.delete(entry)
+            except Exception as exc:
+                failures.append(exc)
     except Exception as exc:
-        logger.warning("Failed to clear key material from keystore: %s", exc)
-    try:
-        d = data_dir()
-        keystore_dir = os.path.join(d, ".keystore")
-        if os.path.exists(keystore_dir):
-            shutil.rmtree(keystore_dir, ignore_errors=True)
-    except Exception as exc:
-        logger.warning("Failed to clean keystore dir: %s", exc)
+        failures.append(exc)
+    # Only remove files owned by the application, not the entire data directory.
+    for name in (_CONSENT_FILE, "devices.json", "crash.log", ".decrypt_counter",
+                 ".wol_send_counter", ".salt", ".salt.backup", ".hwid", ".hwid.backup"):
+        try:
+            os.remove(os.path.join(directory, name))
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            failures.append(exc)
+    # The passphrase salt is needed by the active session after re-consent.
+    from wol_app.keystore import get_passphrase_active
+    if not get_passphrase_active():
+        try:
+            os.remove(os.path.join(directory, ".keystore", ".passphrase_salt"))
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            failures.append(exc)
+    from wol_app.crypto import clear_key_cache
+    clear_key_cache()
+    if failures:
+        logger.error("Consent cleanup incomplete: %s", failures)
+        raise OSError("Could not remove all application data") from failures[0]

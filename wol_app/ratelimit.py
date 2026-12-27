@@ -1,6 +1,6 @@
 """Rate-limiting for WOL packet sending.
 
-Limits the number of WOL packets sent within a rolling time window
+Limits reserved WOL packet attempts within a rolling time window
 to prevent accidental flooding of the local network.
 
 By default the send history is persisted to a file in the data directory.
@@ -10,6 +10,7 @@ The UI layer may override the storage backend via :func:`set_storage_backend`
 
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -71,6 +72,18 @@ def set_storage_backend(backend) -> None:
     _storage_backend = backend
 
 
+def clear_history(data_dir: str) -> None:
+    """Remove persisted and cached WOL send history."""
+    with _send_history_lock:
+        if _storage_backend is not None:
+            _storage_backend.remove("wol_send_history")
+        try:
+            os.remove(_counter_path(data_dir))
+        except FileNotFoundError:
+            pass
+        _send_history.pop(data_dir, None)
+
+
 def _read_history(data_dir: str) -> list[float]:
     """Read send history from the single active backend."""
     if _storage_backend is not None:
@@ -97,29 +110,31 @@ def _write_history(data_dir: str, timestamps: list[float]) -> None:
         _write_to_file(data_dir, timestamps)
 
 
-def check_send_allowed(data_dir: str) -> tuple[bool, int]:
+def check_send_allowed(data_dir: str, count: int = 1) -> tuple[bool, int]:
     """Check if a WOL send is allowed.
 
     Returns ``(allowed, remaining_or_wait)`` where:
       - if allowed: remaining is the number of sends left in the window
       - if not allowed: remaining is the wait time in seconds
     """
-    now = time.time()
+    if not 1 <= count <= _MAX_SENDS:
+        raise ValueError("Invalid packet count")
     with _send_history_lock:
+        now = time.time()
         timestamps = _send_history.get(data_dir)
         if timestamps is None:
             timestamps_data = _read_history(data_dir)
-            timestamps = deque(timestamps_data, maxlen=_MAX_SENDS)
+            timestamps = deque(sorted(timestamps_data), maxlen=_MAX_SENDS)
             _send_history[data_dir] = timestamps
 
         cutoff = now - _WINDOW_SECONDS
-        while timestamps and timestamps[0] < cutoff:
+        while timestamps and timestamps[0] <= cutoff:
             timestamps.popleft()
 
         remaining = _MAX_SENDS - len(timestamps)
-        if remaining <= 0:
-            oldest = timestamps[0] if timestamps else now
-            wait = int(_WINDOW_SECONDS - (now - oldest))
+        if remaining < count:
+            available_at = timestamps[count - remaining - 1]
+            wait = math.ceil(_WINDOW_SECONDS - (now - available_at))
             return False, max(wait, 1)
         return True, remaining
 
@@ -137,3 +152,28 @@ def record_send(data_dir: str) -> None:
 
         serialized = list(timestamps)
         _write_history(data_dir, serialized)
+
+
+def reserve_packets(data_dir: str, count: int) -> tuple[bool, int]:
+    """Atomically reserve packet attempts in this process before network I/O.
+
+    Reservations are not refunded on failure: some datagrams may already
+    have been sent. On rejection the second value is the retry delay in seconds.
+    """
+    if not 1 <= count <= _MAX_SENDS:
+        raise ValueError("Invalid packet count")
+    with _send_history_lock:
+        now = time.time()
+        timestamps = _send_history.get(data_dir)
+        if timestamps is None:
+            timestamps = deque(sorted(_read_history(data_dir)), maxlen=_MAX_SENDS)
+            _send_history[data_dir] = timestamps
+        while timestamps and timestamps[0] <= now - _WINDOW_SECONDS:
+            timestamps.popleft()
+        needed = len(timestamps) + count - _MAX_SENDS
+        if needed > 0:
+            wait = math.ceil(timestamps[needed - 1] + _WINDOW_SECONDS - now)
+            return False, max(1, wait)
+        timestamps.extend([now] * count)
+        _write_history(data_dir, list(timestamps))
+        return True, _MAX_SENDS - len(timestamps)

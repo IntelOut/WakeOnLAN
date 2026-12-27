@@ -35,6 +35,17 @@ class TestValidateMac:
         with pytest.raises((AttributeError, TypeError)):
             validate_mac(None)
 
+    @pytest.mark.parametrize("mac", ["AABBCCDDEEFF", "aa-bb-cc-dd-ee-ff"])
+    def test_valid_compact_or_separated(self, mac):
+        assert validate_mac(mac)
+        assert normalize_mac(mac) == "AA:BB:CC:DD:EE:FF"
+
+    @pytest.mark.parametrize("mac", ["AA:BB-CC:DD:EE:FF", "AA::BB:CC:DD:EE:FF", "GG1122334455", "1234"])
+    def test_invalid_formats(self, mac):
+        assert not validate_mac(mac)
+        with pytest.raises(ValueError):
+            normalize_mac(mac)
+
 
 class TestNormalizeMac:
     """Tests for :func:`wol_app.protocol.normalize_mac`."""
@@ -54,6 +65,13 @@ class TestNormalizeMac:
 
 class TestSendWol:
     """Tests for :func:`wol_app.protocol.send_wol` with mocked sockets."""
+
+    @pytest.mark.asyncio
+    async def test_invalid_mac_never_opens_socket(self):
+        with patch("wol_app.protocol.socket.socket") as sock:
+            ok, _ = await send_wol("not a mac", "255.255.255.255", 9)
+            assert not ok
+            sock.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_success(self):

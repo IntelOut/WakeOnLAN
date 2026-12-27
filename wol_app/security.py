@@ -108,6 +108,18 @@ def set_storage_backend(backend) -> None:
     _storage_backend = backend
 
 
+def clear_counter(data_dir: str) -> None:
+    """Remove persisted and cached decryption attempts for this directory."""
+    with _cache_lock:
+        if _storage_backend is not None:
+            _storage_backend.remove("wol_decrypt_counter")
+        try:
+            os.remove(_counter_path(data_dir))
+        except FileNotFoundError:
+            pass
+        _cache.pop(data_dir, None)
+
+
 def _ensure_cached(data_dir: str) -> None:
     """Populate the in-memory cache for *data_dir* if missing."""
     with _cache_lock:

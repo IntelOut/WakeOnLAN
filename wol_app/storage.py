@@ -7,10 +7,6 @@ The ``ip`` field in persisted data is ignored on load (kept for
 backward compatibility with v0.2-v0.3).  All packets are sent to
 the global broadcast ``255.255.255.255``.
 
-.. note::
-    When the decryption rate-limiter is active, :func:`load_devices`
-    returns an empty list silently — callers should check
-    :func:`~wol_app.security.check_decryption_allowed` beforehand.
 """
 
 import json
@@ -39,6 +35,10 @@ class DecryptionLockedError(RuntimeError):
     """
 
 
+class DeviceLoadError(RuntimeError):
+    """Existing device data could not be loaded safely."""
+
+
 def _path() -> str:
     """Return the absolute path to the encrypted device file."""
     return os.path.join(_data_dir(), DATA_FILE)
@@ -62,11 +62,11 @@ def clear_data() -> None:
 
 
 def load_devices(*, raise_on_lockout: bool = False) -> list[Device]:
-    """Load saved devices from encrypted disk.  Returns an empty list on any error.
+    """Load saved devices, raising DeviceLoadError for unreadable existing data.
 
     .. note::
         When the decryption rate-limiter is locked out, the function
-        logs a warning and returns an empty list by default.  Pass
+        logs a warning and raises DeviceLoadError by default. Pass
         ``raise_on_lockout=True`` to raise :class:`DecryptionLockedError`
         instead, so callers can distinguish "no data" from "locked out".
     """
@@ -77,23 +77,23 @@ def load_devices(*, raise_on_lockout: bool = False) -> list[Device]:
     if not check_decryption_allowed(_data_dir()):
         if raise_on_lockout:
             raise DecryptionLockedError("Decryption is temporarily locked out")
-        logger.warning("Decryption locked out — returning empty list")
-        return []
+        raise DeviceLoadError("Decryption is temporarily locked out")
 
     try:
         with open(p, "rb") as f:
             ciphertext = f.read()
         plaintext = crypto.decrypt(ciphertext, _data_dir())
+        devices = [Device.from_dict(d) for d in json.loads(plaintext)]
         record_success(_data_dir())
-        return [Device.from_dict(d) for d in json.loads(plaintext)]
+        return devices
     except (json.JSONDecodeError, OSError, PermissionError, ValueError) as exc:
         logger.error("Failed to load devices: %s: %s", type(exc).__name__, exc)
         record_failure(_data_dir())
-        return []
+        raise DeviceLoadError("Failed to load existing device data") from exc
     except Exception as exc:
         logger.exception("Unexpected error loading devices: %s: %s", type(exc).__name__, exc)
         record_failure(_data_dir())
-        return []
+        raise DeviceLoadError("Failed to load existing device data") from exc
 
 
 def save_devices(devices: list[Device]) -> None:
@@ -105,11 +105,22 @@ def save_devices(devices: list[Device]) -> None:
     data_dir = _data_dir()
     if not check_decryption_allowed(data_dir):
         raise PermissionError("Decryption is temporarily locked out")
+    if os.path.exists(_path()):
+        load_devices(raise_on_lockout=True)
     os.makedirs(data_dir, exist_ok=True)
     plaintext = json.dumps([d.to_dict() for d in devices], ensure_ascii=False).encode("utf-8")
     ciphertext = crypto.encrypt(plaintext, data_dir)
+    import tempfile
     try:
-        with open(_path(), "wb") as f:
-            f.write(ciphertext)
+        fd, temporary = tempfile.mkstemp(dir=data_dir, prefix=".devices_tmp_")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(ciphertext)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temporary, _path())
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
     except OSError as exc:
         raise PermissionError(f"Failed to write device file: {exc}") from exc

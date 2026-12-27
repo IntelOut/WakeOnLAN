@@ -30,8 +30,8 @@ import flet as ft
 
 from wol_app import VERSION
 from wol_app.models import Device
-from wol_app.protocol import normalize_mac, send_wol, validate_mac
-from wol_app.storage import DecryptionLockedError, load_devices, save_devices
+from wol_app.protocol import PACKETS_PER_SEND, normalize_mac, send_wol, validate_mac
+from wol_app.storage import DecryptionLockedError, DeviceLoadError, load_devices, save_devices
 from wol_app.strings import detect_locale, get_strings
 from wol_app.ui.widgets import build_device_card
 
@@ -43,9 +43,11 @@ def _parse_port(raw: str) -> int | None:
     raw = raw.strip()
     if not raw:
         return 9
-    if not raw.isdigit():
+    if not raw.isascii() or not raw.isdigit():
         return None
-    port = int(raw)
+    if len(raw.lstrip("0")) > 5:
+        return None
+    port = int(raw.lstrip("0") or "0")
     if not 1 <= port <= 65535:
         return None
     return port
@@ -141,11 +143,17 @@ class WolApp:
 
     async def _delete_device(self, mac: str):
         """Remove a device by its MAC address and refresh the list."""
-        devices = load_devices()
+        devices = self._load_for_action()
+        if devices is None:
+            return
         idx = next((i for i, d in enumerate(devices) if d.mac == mac), -1)
         if idx >= 0:
             d = devices.pop(idx)
-            save_devices(devices)
+            try:
+                save_devices(devices)
+            except (OSError, DeviceLoadError, DecryptionLockedError):
+                self._show_snack(self.s["save_failed"], True)
+                return
             await self._refresh_async()
             self._show_snack(self.s["device_deleted"].format(name=d.name))
 
@@ -441,17 +449,16 @@ class WolApp:
 
     def _on_mac_change(self, e):
         """Auto-format MAC input to XX:XX:XX:XX:XX:XX on 12 hex chars."""
+        self._cancel_mac_debounce()
         raw = self.mac.value or ""
         cleaned = raw.replace("-", "").replace(":", "")
-        if len(cleaned) == 12 and cleaned.isalnum():
+        if len(raw) == 12 and validate_mac(raw):
             formatted = ":".join(cleaned[i:i+2].upper() for i in range(0, 12, 2))
             if formatted != raw:
                 self.mac.value = formatted
                 self.mac.error_text = None if validate_mac(formatted) else self.s["invalid_mac"]  # type: ignore[attr-defined]
                 self.page.update()
                 return
-        if self._mac_debounce_task:
-            self._mac_debounce_task.cancel()
         self._mac_debounce_task = asyncio.create_task(self._debounced_mac_format())
 
     def _close_snackbar(self):
@@ -642,11 +649,20 @@ class WolApp:
         from wol_app.paths import data_dir
         from wol_app.ratelimit import check_send_allowed
 
-        allowed, remaining_or_wait = check_send_allowed(data_dir())
+        allowed, remaining_or_wait = check_send_allowed(data_dir(), PACKETS_PER_SEND)
         if not allowed:
             self._show_snack(self.s["wol_rate_limited"].format(wait=remaining_or_wait), True)
             return False
         return True
+
+    def _load_for_action(self) -> list[Device] | None:
+        try:
+            return load_devices(raise_on_lockout=True)
+        except DecryptionLockedError:
+            self._show_snack(self.s["decryption_locked"], True)
+        except DeviceLoadError:
+            self._show_snack(self.s["load_failed"], True)
+        return None
 
     def _on_save(self, e):
         """Validate inputs and save the device, updating if editing."""
@@ -664,7 +680,9 @@ class WolApp:
             self._show_snack(self.s["invalid_port"], True)
             return
         dev = Device(name=name, mac=normalize_mac(mac), port=port)
-        devices = load_devices()
+        devices = self._load_for_action()
+        if devices is None:
+            return
         if 0 <= self._editing < len(devices):
             devices[self._editing] = dev
             self._editing = -1
@@ -672,8 +690,8 @@ class WolApp:
             devices.append(dev)
         try:
             save_devices(devices)
-        except PermissionError as exc:
-            self._show_snack(f"{self.s['save_failed']}: {exc}", True)
+        except (DeviceLoadError, DecryptionLockedError):
+            self._show_snack(self.s["load_failed"], True)
             return
         except OSError as exc:
             self._show_snack(f"{self.s['save_failed']}: {exc}", True)
@@ -688,32 +706,38 @@ class WolApp:
             return
         self.page.run_task(self._flash_button, self.wake_btn)
         self._haptic_feedback()
-        self.page.run_task(self._do_wake)
+        self.page.run_task(self._do_wake, self.mac.value or "", self.port.value or "")
 
-    async def _do_wake(self, mac_address: str | None = None):
+    async def _do_wake(self, mac_address: str | None = None, raw_port: str | None = None):
         """Send a WOL magic packet and show the result."""
-        mac = mac_address or (self.mac.value.strip() if self.mac.value else "")
+        if self._sending:
+            return
+        mac = mac_address if mac_address is not None else (self.mac.value or "").strip()
         if not validate_mac(mac):
             self._show_snack(self.s["invalid_mac"], True)
             return
-        port = _parse_port(self.port.value)
+        port = _parse_port(raw_port if raw_port is not None else self.port.value)
         if port is None:
             self._show_snack(self.s["invalid_port"], True)
+            return
+        from wol_app.paths import data_dir
+        from wol_app.ratelimit import reserve_packets
+
+        allowed, wait = reserve_packets(data_dir(), PACKETS_PER_SEND)
+        if not allowed:
+            self._show_snack(self.s["wol_rate_limited"].format(wait=wait), True)
             return
         self._sending = True
         self.wake_btn.disabled = True
         self.loading.visible = True
-        self.page.update()
-
-        from wol_app.paths import data_dir
-        from wol_app.ratelimit import record_send
-
-        ok, msg = await send_wol(mac, "255.255.255.255", port)
-        record_send(data_dir())
-
-        self._sending = False
-        self.wake_btn.disabled = False
-        self.loading.visible = False
+        try:
+            self.page.update()
+            ok, msg = await send_wol(mac, "255.255.255.255", port)
+        finally:
+            self._sending = False
+            self.wake_btn.disabled = False
+            self.loading.visible = False
+            self.page.update()
         self._show_snack(msg, not ok)
 
     def _wake_device(self, dev: Device):
@@ -724,11 +748,13 @@ class WolApp:
         self.port.value = str(dev.port)
         self.page.run_task(self._flash_button, self.wake_btn)
         self._haptic_feedback()
-        self.page.run_task(self._do_wake, dev.mac)
+        self.page.run_task(self._do_wake, dev.mac, str(dev.port))
 
     def _edit_device(self, mac: str):
         """Load device data into the form for editing."""
-        devices = load_devices()
+        devices = self._load_for_action()
+        if devices is None:
+            return
         idx = next((i for i, d in enumerate(devices) if d.mac == mac), -1)
         if idx >= 0:
             d = devices[idx]
@@ -773,6 +799,9 @@ class WolApp:
         except DecryptionLockedError:
             devices = []
             self._show_snack(self.s["decryption_locked"], True)
+        except DeviceLoadError:
+            devices = []
+            self._show_snack(self.s["load_failed"], True)
 
         self.list_view.controls.clear()
         for i, d in enumerate(devices):

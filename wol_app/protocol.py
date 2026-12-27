@@ -8,12 +8,16 @@ import socket
 logger = logging.getLogger(__name__)
 
 #: Number of magic packets sent per call (UDP is unreliable).
-_SEND_COUNT = 3
+PACKETS_PER_SEND = 3
+_SEND_COUNT = PACKETS_PER_SEND
 
 
 def validate_mac(mac: str) -> bool:
-    """Return True if *mac* matches XX:XX:XX:XX:XX:XX or XX-XX-XX-XX-XX-XX."""
-    return re.fullmatch(r"([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", mac.strip()) is not None
+    """Accept six hex octets separated consistently, or twelve plain hex digits."""
+    return re.fullmatch(
+        r"(?:[0-9A-Fa-f]{12}|[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2})",
+        mac.strip(),
+    ) is not None
 
 
 def normalize_mac(mac: str) -> str:
@@ -21,7 +25,10 @@ def normalize_mac(mac: str) -> str:
 
     Accepts input with colons, hyphens, or plain hex.
     """
-    return ":".join(p.upper() for p in mac.strip().replace("-", ":").split(":") if p)
+    if not validate_mac(mac):
+        raise ValueError("Invalid MAC address")
+    compact = mac.strip().replace(":", "").replace("-", "").upper()
+    return ":".join(compact[i:i + 2] for i in range(0, 12, 2))
 
 
 async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
@@ -32,11 +39,11 @@ async def send_wol(mac_address: str, ip: str, port: int) -> tuple[bool, str]:
 
     Returns ``(False, ...)`` immediately if *mac_address* is empty.
     """
-    if not mac_address.strip():
-        return (False, "MAC address is empty")
+    if not validate_mac(mac_address):
+        return (False, "Invalid MAC address" if mac_address.strip() else "MAC address is empty")
     if not 1 <= port <= 65535:
         return (False, f"Invalid port: {port}")
-    mac_bytes = bytes.fromhex(mac_address.replace(":", "").replace("-", ""))
+    mac_bytes = bytes.fromhex(normalize_mac(mac_address).replace(":", ""))
     packet = b"\xff" * 6 + mac_bytes * 16
     loop = asyncio.get_running_loop()
 

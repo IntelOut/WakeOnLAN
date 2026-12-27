@@ -61,7 +61,7 @@
 <p>Приложение НЕ обрабатывает ФИО, паспортные данные, адреса, геолокацию, биометрию, платёжные данные.</p>
 
 <h3>6. Способы обработки</h3>
-<p>Локальное AES-256-GCM шифрование, Keystore (аппаратная защита), только UDP broadcast в локальную сеть. Crash-лог — локально, без ПД.</p>
+<p>Локальное AES-256-GCM шифрование, Android Keystore / iOS Keychain или файловое хранилище. Аппаратная защита не гарантируется. Локальный crash-лог может содержать данные из текста исключения.</p>
 <p><strong>Трансграничная передача не осуществляется.</strong></p>
 
 <h3>7. Сроки хранения</h3>
@@ -107,7 +107,7 @@
 <p>MAC addresses, device names, ports (voluntary); HWID (SHA-256 hash); encryption salt (32 bytes). NOT processed: name, passport, geolocation, biometrics, payments.</p>
 
 <h3>5. Processing Methods</h3>
-<p>Local AES-256-GCM encryption, hardware-backed Keystore, UDP broadcast only on local network. Crash log — local, no PD.</p>
+<p>Local AES-256-GCM encryption, Android Keystore / iOS Keychain or file storage. Hardware backing is not guaranteed. Local crash logs may contain data from exception messages.</p>
 <p><strong>No cross-border data transfer.</strong></p>
 
 <h3>6. Retention</h3>

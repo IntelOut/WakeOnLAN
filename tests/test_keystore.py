@@ -48,8 +48,9 @@ class TestFileFallback:
     def test_overwrite(self, tmp_dir):
         ks = KeyStore(tmp_dir)
         ks.store("key", b"first")
-        ks.store("key", b"second")
-        assert ks.load("key") == b"second"
+        with pytest.raises(FileExistsError):
+            ks.store("key", b"second")
+        assert ks.load("key") == b"first"
 
     def test_multiple_keys(self, tmp_dir):
         ks = KeyStore(tmp_dir)
@@ -154,8 +155,9 @@ class TestAndroidKeystoreBackend:
     def test_overwrite(self, tmp_dir):
         ks = _AndroidKeystore(tmp_dir)
         ks.store("k", b"first")
-        ks.store("k", b"second")
-        assert ks.load("k") == b"second"
+        with pytest.raises(FileExistsError):
+            ks.store("k", b"second")
+        assert ks.load("k") == b"first"
 
     def test_persists_across_instances(self, tmp_dir):
         _AndroidKeystore(tmp_dir).store("k", b"durable")
@@ -187,8 +189,9 @@ class TestIosKeychainBackend:
     def test_overwrite(self, tmp_dir):
         ks = _IosKeychain(tmp_dir)
         ks.store("k", b"first")
-        ks.store("k", b"second")
-        assert ks.load("k") == b"second"
+        with pytest.raises(FileExistsError):
+            ks.store("k", b"second")
+        assert ks.load("k") == b"first"
 
     def test_persists_across_instances(self, tmp_dir):
         _IosKeychain(tmp_dir).store("k", b"durable")
@@ -275,7 +278,13 @@ class TestPassphraseMode:
         ks2 = KeyStore(tmp_dir)
         assert ks2.load("key") == b"sensitive_data"
 
-    def test_passphrase_wrong_returns_ciphertext(self, tmp_dir):
+    def test_legacy_passphrase_is_readable_with_directory_salt(self, tmp_dir):
+        set_passphrase("old-password")
+        KeyStore(tmp_dir).store("key", b"legacy")
+        set_passphrase("old-password", tmp_dir)
+        assert KeyStore(tmp_dir).load("key") == b"legacy"
+
+    def test_passphrase_wrong_returns_none(self, tmp_dir):
         set_passphrase("first")
         ks1 = KeyStore(tmp_dir)
         ks1.store("key", b"data")
@@ -283,7 +292,7 @@ class TestPassphraseMode:
 
         ks2 = KeyStore(tmp_dir)
         result = ks2.load("key")
-        assert result is not None and result != b"data"
+        assert result is None
 
     def test_no_passphrase_backward_compat(self, tmp_dir):
         set_passphrase(None)

@@ -1,5 +1,6 @@
 """Unit tests for WOL packet rate-limiting."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from wol_app import ratelimit
@@ -7,6 +8,23 @@ from wol_app import ratelimit
 
 class TestCheckSendAllowed:
     """Tests for :func:`wol_app.ratelimit.check_send_allowed`."""
+
+    def test_atomic_packet_reservations(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: ratelimit.reserve_packets(data_dir, 3), range(20)))
+        assert sum(allowed for allowed, _ in results) == 3
+        assert ratelimit.check_send_allowed(data_dir, 3)[0] is False
+        assert ratelimit.check_send_allowed(data_dir, 1) == (True, 1)
+
+    def test_reservation_expires_at_window_boundary(self, patched_storage):
+        data_dir = os.environ["WOL_DATA_DIR"]
+        with patch("wol_app.ratelimit.time.time", return_value=100):
+            assert ratelimit.reserve_packets(data_dir, 10) == (True, 0)
+        with patch("wol_app.ratelimit.time.time", return_value=159.1):
+            assert ratelimit.reserve_packets(data_dir, 3) == (False, 1)
+        with patch("wol_app.ratelimit.time.time", return_value=160):
+            assert ratelimit.reserve_packets(data_dir, 3) == (True, 7)
 
     def test_allowed_on_empty(self, patched_storage):
         data_dir = os.environ["WOL_DATA_DIR"]

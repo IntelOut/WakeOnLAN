@@ -71,9 +71,9 @@
 Обработка ПД осуществляется следующими способами:
 
 1. **Локальное хранение в зашифрованном виде** — все данные устройств (MAC-адреса, имена, порты) шифруются алгоритмом AES-256-GCM (ключ = PBKDF2-HMAC-SHA256 от HWID + случайная соль, 100k итераций) перед записью на диск.
-2. **Хранение ключевого материала** — соль шифрования и HWID хранятся в аппаратно-защищённом Keystore платформы (Android Keystore / iOS Keychain) с понижением до файлового хранения на desktop.
+2. **Хранение ключевого материала**: используется Android Keystore или iOS Keychain при доступности API. Иначе используется файловое хранилище. Аппаратная защита не гарантируется; без парольного слоя файловое хранилище доступно тому, кто имеет доступ к каталогу.
 3. **Сетевое взаимодействие** — Приложение отправляет только UDP broadcast-пакеты в локальную сеть. Данные не передаются на внешние серверы.
-4. **Логирование ошибок** — crash-log записывается локально в файл `crash.log` в директории данных Приложения. Лог содержит трассировку стека исключения, но не содержит персональных данных.
+4. **Логирование ошибок**: crash-log записывается локально в `crash.log`. Трассировка и текст исключения могут содержать введенные данные или пути; перед передачей проверьте содержимое лога.
 
 **Автоматизированная обработка** — все ПД обрабатываются исключительно автоматически, без участия человека.
 
@@ -89,7 +89,7 @@
 | Crash-log | До очистки Пользователем из диалога Приложения | Пользователь может очистить лог через UI или удалением файла `crash.log` |
 | Rate-limit счётчики | До удаления Приложения (переживают перезапуск) | Удаляются при удалении Приложения |
 
-По истечении сроков хранения данные безвозвратно удаляются. При удалении Приложения все связанные с ним данные автоматически удаляются операционной системой.
+Фактическое удаление при деинсталляции зависит от платформы: Keychain, резервные копии и desktop-каталоги могут сохраняться. Для очистки используйте отзыв согласия до удаления приложения.
 
 ### 8. Права субъекта персональных данных
 
@@ -114,7 +114,7 @@ HWID (SHA-256 хеш от комбинации системных идентиф
 - Не передаётся оператору или третьим лицам;
 - Не позволяет идентифицировать конкретного пользователя за пределами Приложения;
 - Является производным и необратимым (хеш);
-- Хранится в аппаратно-защищённом Keystore платформы.
+- Хранится в платформенном или файловом хранилище; аппаратная защита не гарантируется.
 
 ### 10. Трансграничная передача персональных данных
 
@@ -136,7 +136,7 @@ HWID (SHA-256 хеш от комбинации системных идентиф
 - Время и дату исключения;
 - Трассировку стека (имена модулей, строки кода, типы ошибок).
 
-Crash-лог **не содержит** MAC-адресов, имён устройств, портов или иных ПД. Лог доступен для просмотра и очистки через интерфейс Приложения (долгое нажатие на иконку). Crash-лог не передаётся Оператору автоматически.
+Crash-лог может содержать данные из сообщений исключений. Лог доступен для просмотра и очистки через интерфейс Приложения (долгое нажатие на иконку). Crash-лог не передаётся Оператору автоматически.
 
 ### 13. Разрешения Android
 
@@ -225,9 +225,9 @@ PD processing is based on:
 PD is processed by the following methods:
 
 1. **Local encrypted storage** — all device data (MAC addresses, names, ports) is encrypted with AES-256-GCM (key = PBKDF2-HMAC-SHA256 from HWID + random salt, 100k iterations) before writing to disk.
-2. **Key material storage** — encryption salt and HWID are stored in the platform hardware-backed Keystore (Android Keystore / iOS Keychain), falling back to file storage on desktop with a security downgrade warning.
+2. **Key material storage**: Android Keystore or iOS Keychain is used when available, otherwise file storage is used. Hardware backing is not guaranteed. Without a passphrase, anyone with access to the directory can read the file-stored material.
 3. **Network communication** — the App only sends UDP broadcast packets on the local network. No data is transmitted to external servers.
-4. **Error logging** — crash logs are written locally to `crash.log` in the App's data directory. The log contains exception stack traces but no personal data.
+4. **Error logging**: crash logs are written locally to `crash.log`. Tracebacks and exception messages may contain entered data or paths; review logs before sharing.
 
 **Automated processing** — all PD is processed solely by automated means, without human intervention.
 
@@ -243,7 +243,7 @@ PD is processed by the following methods:
 | Crash log | Until cleared by User via App dialog | User can clear log via UI or delete `crash.log` |
 | Rate-limit counters | Until App uninstall (survive restart) | Deleted on App uninstall |
 
-After the retention period expires, data is permanently deleted. Upon App uninstall, all related data is automatically deleted by the operating system.
+Uninstall behavior depends on the platform: Keychain items, backups and desktop directories may persist. Use consent withdrawal before uninstalling to remove app data.
 
 ### 8. Rights of the PD Subject
 
@@ -268,7 +268,7 @@ HWID (SHA-256 hash of system identifier combination) is used **exclusively** for
 - Is not transmitted to the operator or third parties;
 - Cannot identify a specific user outside the App;
 - Is derived and irreversible (hash);
-- Is stored in the platform hardware-backed Keystore.
+- Is stored in the platform or file backend; hardware backing is not guaranteed.
 
 ### 10. Cross-Border Data Transfer
 
@@ -290,7 +290,7 @@ When an unhandled exception occurs, the App writes a crash log to the local `cra
 - Exception date and time;
 - Stack trace (module names, code lines, error types).
 
-The crash log **does not** contain MAC addresses, device names, ports, or any other PD. The log is viewable and clearable through the App interface (long-press on the icon). The crash log is not automatically transmitted to the Operator.
+The crash log may contain data from exception messages. The log is viewable and clearable through the App interface (long-press on the icon). It is not automatically transmitted to the Operator.
 
 ### 13. Android Permissions
 

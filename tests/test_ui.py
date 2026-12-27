@@ -1,4 +1,5 @@
 """Unit tests for the WolApp UI controller with a mocked Flet page."""
+import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -42,6 +43,8 @@ class TestParsePort:
         assert _parse_port("0") is None
         assert _parse_port("65536") is None
         assert _parse_port("99999") is None
+        assert _parse_port("²") is None
+        assert _parse_port("9" * 5000) is None
 
 
 class TestWolApp:
@@ -129,6 +132,28 @@ class TestWolApp:
             await app._do_wake()
         assert app._sending is False
         assert app.wake_btn.disabled is False
+
+    @pytest.mark.asyncio
+    async def test_concurrent_wake_and_cancellation(self, patched_storage):
+        app = WolApp(_mock_page())
+        app.mac.value = "AA:BB:CC:DD:EE:FF"
+        started = asyncio.Event()
+
+        async def pending_send(*args):
+            started.set()
+            await asyncio.Event().wait()
+
+        with patch("wol_app.ui.app.send_wol", side_effect=pending_send) as send:
+            task = asyncio.create_task(app._do_wake())
+            await started.wait()
+            await app._do_wake()
+            assert send.await_count == 1
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        assert not app._sending
+        assert not app.wake_btn.disabled
+        assert not app.loading.visible
 
     @pytest.mark.asyncio
     async def test_wake_invalid_mac(self, patched_storage):

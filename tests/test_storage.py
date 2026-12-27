@@ -6,7 +6,7 @@ import pytest
 
 from wol_app.models import Device
 from wol_app.security import record_failure
-from wol_app.storage import clear_data, load_devices, save_devices
+from wol_app.storage import DeviceLoadError, clear_data, load_devices, save_devices
 
 
 class TestDevice:
@@ -81,7 +81,12 @@ class TestStorage:
         path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
         with open(path, "wb") as f:
             f.write(b"\x00" * 100)
-        assert load_devices() == []
+        with pytest.raises(DeviceLoadError):
+            load_devices()
+        with pytest.raises(DeviceLoadError):
+            save_devices([Device(name="New", mac="AA:BB:CC:DD:EE:FF")])
+        with open(path, "rb") as f:
+            assert f.read() == b"\x00" * 100
 
     def test_save_raises_on_lockout(self, patched_storage):
         data_dir = os.environ["WOL_DATA_DIR"]
@@ -122,15 +127,18 @@ class TestStorage:
 
     def test_load_devices_handles_json_decode_error(self, patched_storage):
         path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
+        from wol_app import crypto
         with open(path, "wb") as f:
-            f.write(b"not valid json after decrypt")
-        assert load_devices() == []
+            f.write(crypto.encrypt(b"not valid json after decrypt", os.environ["WOL_DATA_DIR"]))
+        with pytest.raises(DeviceLoadError):
+            load_devices()
 
     def test_load_devices_handles_value_error(self, patched_storage):
         path = os.path.join(os.environ["WOL_DATA_DIR"], "devices.json")
         with open(path, "wb") as f:
             f.write(b"tooshort")  # < 13 bytes
-        assert load_devices() == []
+        with pytest.raises(DeviceLoadError):
+            load_devices()
 
     def test_load_devices_raises_on_lockout(self, patched_storage):
         from wol_app.storage import DecryptionLockedError
@@ -141,18 +149,19 @@ class TestStorage:
         with pytest.raises(DecryptionLockedError):
             load_devices(raise_on_lockout=True)
 
-    def test_load_devices_returns_empty_on_lockout_by_default(self, patched_storage):
+    def test_load_devices_raises_on_lockout_by_default(self, patched_storage):
         save_devices([Device(name="A", mac="AA:BB:CC:DD:EE:FF")])
         data_dir = os.environ["WOL_DATA_DIR"]
         for _ in range(5):
             record_failure(data_dir)
-        assert load_devices() == []
+        with pytest.raises(DeviceLoadError):
+            load_devices()
 
     def test_save_devices_raises_on_write_error(self, patched_storage):
         devs = [Device(name="PC", mac="AA:BB:CC:DD:EE:FF")]
         # Ensure salt exists first
         from wol_app import crypto
         crypto._load_or_generate_salt(os.environ["WOL_DATA_DIR"])
-        with patch("wol_app.storage.open", side_effect=OSError("disk full")):
+        with patch("wol_app.storage.os.replace", side_effect=OSError("disk full")):
             with pytest.raises(PermissionError, match="Failed to write"):
                 save_devices(devs)

@@ -45,6 +45,7 @@ _EN: dict[str, str] = {
     "enter_name": "Enter a name",
     "invalid_port": "Invalid port",
     "save_failed": "Save failed",
+    "load_failed": "Could not load saved devices. Existing data was not changed.",
     "app_title": "WakeOnLAN",
     "app_subtitle": "Just another Wake-on-LAN utility",
     "save_device": "Save device",
@@ -99,9 +100,10 @@ _RU: dict[str, str] = {
     "enter_name": "Введите имя",
     "invalid_port": "Некорректный порт",
     "save_failed": "Ошибка сохранения",
+    "load_failed": "Не удалось загрузить устройства. Сохранённые данные не изменены.",
     "app_title": "WakeOnLAN",
     "app_subtitle": "Just another Wake-on-LAN utility",
-    "save_device": "Сохранить",
+    "save_device": "Сохранить устройство",
     "crash_badge": "Доступен лог ошибок — зажмите иконку для просмотра",
     "crash_title": "Лог ошибок",
     "clear": "Очистить",
@@ -113,7 +115,7 @@ _RU: dict[str, str] = {
     "reset_data_title": "Удалить все устройства?",
     "reset_data_body": "Все сохранённые устройства будут удалены. "
                        "Используйте, только если расшифровка постоянно "
-                       "ошибется и вы хотите начать заново.",
+                       "ошибается и вы хотите начать заново.",
     "data_reset": "Данные устройств очищены",
     "legal_footer": "Лицензионное соглашение | Политика конфиденциальности",
     "revoke_consent": "Отозвать согласие",

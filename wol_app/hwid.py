@@ -26,17 +26,17 @@ _HWID_BACKUP_ENTRY = "hwid.backup"
 _HASH_LEN = 32
 
 
-def _keystore() -> KeyStore:
+def _keystore(data_dir: str | None = None) -> KeyStore:
     """Return a :class:`KeyStore` instance for HWID storage."""
-    return KeyStore(_data_dir())
+    return KeyStore(data_dir if data_dir is not None else _data_dir())
 
 
-def _read_cached() -> str | None:
+def _read_cached(data_dir: str | None = None) -> str | None:
     """Read the cached HWID hex digest from KeyStore, or return None.
 
     Falls back to the backup entry if the primary is missing.
     """
-    ks = _keystore()
+    ks = _keystore() if data_dir is None else _keystore(data_dir)
     raw = ks.load(_HWID_ENTRY)
     if raw is not None:
         try:
@@ -51,21 +51,27 @@ def _read_cached() -> str | None:
         try:
             value = raw.decode("ascii").strip()
             if len(value) == _HASH_LEN * 2 and re.fullmatch(r"[0-9a-f]+", value):
-                ks.store(_HWID_ENTRY, raw)
+                try:
+                    ks.store(_HWID_ENTRY, raw)
+                except FileExistsError:
+                    pass
                 return value
         except (ValueError, UnicodeDecodeError):
             pass
     return None
 
 
-def _write_cached(value: str) -> None:
+def _write_cached(value: str, data_dir: str | None = None) -> None:
     """Persist the HWID hex digest to KeyStore with a backup copy."""
-    ks = _keystore()
+    ks = _keystore() if data_dir is None else _keystore(data_dir)
     data = value.encode("ascii")
-    ks.store(_HWID_ENTRY, data)
+    try:
+        ks.store(_HWID_ENTRY, data)
+    except FileExistsError:
+        return
     try:
         ks.store(_HWID_BACKUP_ENTRY, data)
-    except OSError:
+    except (OSError, FileExistsError):
         pass
 
 
@@ -201,18 +207,18 @@ def _collect_system_seed() -> str:
     return "|".join(parts)
 
 
-def get_stable_hwid() -> str:
+def get_stable_hwid(data_dir: str | None = None) -> str:
     """Return a stable hex-encoded SHA-256 hardware identifier.
 
     The value is cached in the platform KeyStore so that subsequent calls
     return the same hash even if the underlying hardware seed changes
     (e.g. an Android device that initially returned a randomised MAC).
     """
-    cached = _read_cached()
+    cached = _read_cached(data_dir)
     if cached:
         return cached
 
     seed = _collect_system_seed()
     digest = hashlib.sha256(seed.encode("utf-8", errors="replace")).hexdigest()
-    _write_cached(digest)
+    _write_cached(digest, data_dir)
     return digest

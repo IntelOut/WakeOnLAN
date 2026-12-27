@@ -23,7 +23,7 @@ jobs:
           cache: "pip"
       - name: Install dependencies
         run: |
-          pip install -r requirements-dev.txt
+          python -m pip install --disable-pip-version-check -r requirements-dev.lock.txt
       - name: Lint with ruff
         run: |
           ruff check .

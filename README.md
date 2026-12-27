@@ -12,10 +12,10 @@
 - Отправка WOL magic packet по UDP broadcast
 - Сохранение нескольких устройств с именем и per-device портом (1–65535)
 - Шифрование данных устройств AES-256-GCM (ключ от стабильного HWID + random salt, PBKDF2 100k)
-- Хранение ключевого материала через платформенный Keystore (Android Keystore / iOS Keychain) с file fallback на desktop (`<data_dir>/.keystore/`) и честным флагом `is_hardware_backed()`
-- Flet-native анимации-заглушки: пульсация для пустого списка, шейк для ошибок; отдельный placeholder для состояния отправки
+- Хранение ключевого материала через Android Keystore / iOS Keychain с файловым fallback (`<data_dir>/.keystore/`); аппаратная защита не подтверждается автоматически.
+- Индикатор выполнения при отправке
 - Асинхронная загрузка списка устройств (PBKDF2 в thread executor, не блокирует UI)
-- Rate-limiting WOL-пакетов (max 10 sends / 60s rolling window) — защита от случайного флуда
+- Rate-limiting WOL: не более 10 UDP-пакетов за скользящие 60 секунд; один вызов резервирует 3 пакета.
 - Rate-limiting дешифрования (5 ошибок → 60s блокировка) с персистентностью в файл или Flet client_storage (один активный бэкенд)
 - Опциональное шифрование соли/HWID пользовательским паролем (`WOL_PASSPHRASE`, PBKDF2 100k) на любой платформе
 - Автоформатирование и debounced-валидация MAC-адреса
@@ -46,7 +46,7 @@ wol_app/
 ├── crypto.py             # AES-256-GCM шифрование (ключ от HWID + соль, PBKDF2 100k)
 ├── hwid.py               # Стабильный HWID (платформозависимый сбор, SHA-256, кэш в Keystore)
 ├── keystore.py           # Абстракция KeyStore: Android Keystore / iOS Keychain + file fallback
-├── lottie.py             # Flet-native анимации-заглушки (pulse/shake)
+├── lottie.py             # Вспомогательные анимации (не подключены к основному UI)
 ├── models.py             # Device dataclass (ip deprecated, port default 9)
 ├── paths.py              # Централизованное разрешение data_dir (3-tier, с кэшем)
 ├── protocol.py           # MAC-валидация, normalize, magic packet, async отправка
@@ -72,7 +72,6 @@ USER_AGREEMENT.md          # Пользовательское соглашени
 assets/
 ├── project.png            # Иконка приложения 512×512 (скруглённые углы, прозрачный фон)
 ├── icon.png               # Копия project.png
-├── icon.ico               # Иконка окна для Windows desktop (6 размеров)
 ├── feature_graphic.png    # Графика для Google Play (1024×500)
 ├── icon256.png            # Иконка 256×256
 ├── PRIVACY_POLICY.html    # Политика конфиденциальности (HTML для сайта)
@@ -120,23 +119,18 @@ tools/
 pip install -r requirements.txt
 
 # Android APK
-flet build apk --project-name WakeOnLAN \
-  --build-version 0.7.4 \
-  --org com.netwolf \
-  --android-min-sdk 26 \
-  --android-target-sdk 35
+flet build apk --project WakeOnLAN \
+  --build-version 0.8.0 \
+  --bundle-id com.intelout.wakeonlan
 
 # Android AAB
-flet build aab --project-name WakeOnLAN \
-  --build-version 0.7.4 \
-  --org com.netwolf \
-  --android-min-sdk 26 \
-  --android-target-sdk 35
+flet build aab --project WakeOnLAN \
+  --build-version 0.8.0 \
+  --bundle-id com.intelout.wakeonlan
 
 # Windows desktop
-flet build windows --project-name WakeOnLAN \
-  --build-version 0.7.4 \
-  --icon assets/icon.ico
+flet build windows --project WakeOnLAN \
+  --build-version 0.8.0
 
 APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build/windows/`.
 
@@ -150,11 +144,11 @@ APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build
 - `ANDROID_KEY_PASSWORD` — пароль ключа
 
 # AAB (manual dispatch)
-gh workflow run build-aab.yml -f version=0.7.4 -f build_number=1
+gh workflow run build-aab.yml -f version=0.8.0 -f build_number=1
 
 # APK + GitHub Release (по тегу)
-git tag v0.7.4-android
-git push origin v0.7.4-android
+git tag v0.8.0-android
+git push origin v0.8.0-android
 
 ## Тестирование
 
@@ -178,11 +172,12 @@ pylint main.py wol_app/ tests/
   PBKDF2-HMAC-SHA256 (100k итераций). Производный ключ кэшируется в памяти
   на 1 час (см. «Кэш ключа»).
 - **Keystore**: Ключевой материал (соль, HWID) хранится через платформенный
-  бэкенд: Android KeyStore (pyjnius, AES/GCM) и iOS Keychain (rubicon-objc) на
+  бэкенд: Android KeyStore (pyjnius, AES/GCM) и iOS Keychain (Security API) на
   соответствующих платформах. На desktop и при недоступности платформенного
   модуля используется app-private каталог `<data_dir>/.keystore/` (base64 JSON)
   с предупреждением о downgrade. `KeyStore.is_hardware_backed()` возвращает
-  `True` только при реально активном аппаратном бэкенде.
+  `True` только при подтвержденной аппаратной защите; сейчас она не проверяется,
+  поэтому метод возвращает `False`.
 - **Downgrade-защита (AAD)**: Начиная с v0.5.0 схема (`SCHEMA_VERSION = b"\x01"`)
   встраивается как Additional Authenticated Data (AAD) в AES-GCM. Старые
   ciphertext-ы (v0.2–v0.4) автоматически читаются через fallback без AAD.
@@ -200,7 +195,7 @@ pylint main.py wol_app/ tests/
   (один активный бэкенд; `client_storage` переживает переустановку приложения).
   Сохранение новых устройств также блокируется, чтобы
   предотвратить случайную потерю существующих данных.
-- **Rate-limiting отправки**: Не более 10 WOL-пакетов в минуту (rolling window).
+- **Rate-limiting отправки**: Не более 10 попыток отправки UDP-пакетов за скользящие 60 секунд. Один вызов отправляет 3 пакета и атомарно резервирует 3 места до отправки. Ошибки и отмена не возвращают резерв, поскольку часть пакетов уже могла уйти. Поэтому в пустом окне разрешены 3 вызова; оставшегося одного места недостаточно для следующего вызова. Синхронизация действует в пределах процесса.
   Счётчик сохраняется в один активный бэкенд — файл на диске или Flet
   `client_storage` (при заданном backend файл не используется).
 - **Сеть**: Пакеты отправляются только в локальную сеть (UDP broadcast,
@@ -227,8 +222,8 @@ pylint main.py wol_app/ tests/
   и соль, и HWID хранятся в открытом виде рядом с зашифрованным файлом
   устройств, поэтому шифрование не защищает данные от того, кто читает каталог
   приложения.
-- Аппаратная защита (Android Keystore / iOS Keychain) реализована, но активна
-  только при наличии платформенного модуля; иначе используется файловый
+- Android Keystore / iOS Keychain не гарантируют аппаратную защиту.
+  При недоступности платформенного API используется файловый
   fallback. Дополнительный слой от пользовательского пароля (`WOL_PASSPHRASE`)
   доступен на любой платформе.
 

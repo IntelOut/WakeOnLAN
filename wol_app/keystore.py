@@ -39,6 +39,7 @@ _LEGACY_FILES = {
 # ── Optional passphrase mode ──────────────────────────────────────────────
 
 _PASSPHRASE_KEY_CTX: bytes | None = None
+_LEGACY_PASSPHRASE_KEY: bytes | None = None
 """When set, salt/HWID are encrypted with AES-GCM from PBKDF2(passphrase)."""
 
 
@@ -52,7 +53,7 @@ def set_passphrase(passphrase: str | None, data_dir: str = "") -> None:
 
     On desktop without a passphrase, key material is stored as plain base64.
     """
-    global _PASSPHRASE_KEY_CTX
+    global _PASSPHRASE_KEY_CTX, _LEGACY_PASSPHRASE_KEY
     if passphrase is not None:
         import hashlib
 
@@ -61,11 +62,14 @@ def set_passphrase(passphrase: str | None, data_dir: str = "") -> None:
             try:
                 with open(salt_path, "rb") as f:
                     salt = f.read()
-            except (OSError, FileNotFoundError):
+            except FileNotFoundError:
                 salt = secrets.token_bytes(32)
-                os.makedirs(os.path.dirname(salt_path), exist_ok=True)
-                with open(salt_path, "wb") as f:
+                os.makedirs(os.path.dirname(salt_path), mode=0o700, exist_ok=True)
+                with open(salt_path, "xb") as f:
                     f.write(salt)
+                os.chmod(salt_path, 0o600)
+            if len(salt) != 32:
+                raise ValueError("Invalid passphrase salt")
         else:
             salt = b"wol_passphrase_salt"
 
@@ -76,6 +80,11 @@ def set_passphrase(passphrase: str | None, data_dir: str = "") -> None:
             100000,
             dklen=32,
         )
+        _LEGACY_PASSPHRASE_KEY = (
+            hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"),
+                                b"wol_passphrase_salt", 100000, dklen=32)
+            if data_dir else None
+        )
     else:
         if _PASSPHRASE_KEY_CTX is not None:
             logger.warning(
@@ -83,6 +92,7 @@ def set_passphrase(passphrase: str | None, data_dir: str = "") -> None:
                 "unreadable. Call rekey() to re-encrypt existing entries."
             )
         _PASSPHRASE_KEY_CTX = None
+        _LEGACY_PASSPHRASE_KEY = None
 
 
 def get_passphrase_active() -> bool:
@@ -102,21 +112,28 @@ def _wrap_with_passphrase(material: bytes) -> bytes:
     return nonce + aesgcm.encrypt(nonce, material, b"passphrase")
 
 
-def _unwrap_with_passphrase(wrapped: bytes) -> bytes:
+def _unwrap_with_passphrase(wrapped: bytes) -> bytes | None:
     """Decrypt *wrapped* with the passphrase key, or return it unchanged."""
     key = _PASSPHRASE_KEY_CTX
     if key is None:
         return wrapped
     if len(wrapped) < 12:
         logger.warning("Passphrase-encrypted data too short (%d bytes) — corrupted", len(wrapped))
-        return wrapped
+        return None
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     aesgcm = AESGCM(key)
     try:
         return aesgcm.decrypt(wrapped[:12], wrapped[12:], b"passphrase")
     except InvalidTag:
+        if _LEGACY_PASSPHRASE_KEY is not None:
+            try:
+                return AESGCM(_LEGACY_PASSPHRASE_KEY).decrypt(
+                    wrapped[:12], wrapped[12:], b"passphrase"
+                )
+            except InvalidTag:
+                pass
         logger.warning("Passphrase decryption failed: wrong passphrase or corrupted data")
-        return wrapped
+        return None
 
 
 # ── Backend interface ────────────────────────────────────────────────────
@@ -161,18 +178,32 @@ class _FileFallback(_Backend):
         """Return the JSON file path for *name*, creating the directory."""
         d = os.path.join(self._data_dir, _KEYSTORE_DIR)
         os.makedirs(d, exist_ok=True)
+        try:
+            os.chmod(d, 0o700)
+        except OSError:
+            pass
         return os.path.join(d, f"{name}.json")
+
+    def _set_private(self, path: str) -> None:
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
 
     def store(self, name: str, material: bytes) -> None:
         """Store *material* as base64-encoded JSON under *name*."""
+        path = self._path(name)
+        if os.path.exists(path):
+            raise FileExistsError(f"Keystore entry already exists: {name}")
         wrapped = _wrap_with_passphrase(material)
         payload = json.dumps({
             "value": base64.b64encode(wrapped).decode("ascii"),
             "encoding": "base64",
             "passphrase": get_passphrase_active(),
         })
-        with open(self._path(name), "w", encoding="utf-8") as f:
+        with open(path, "x", encoding="utf-8") as f:
             f.write(payload)
+        self._set_private(path)
 
     def load(self, name: str) -> bytes | None:
         """Load and decode material for *name*, importing legacy files."""
@@ -183,6 +214,11 @@ class _FileFallback(_Backend):
             with open(path, encoding="utf-8") as f:
                 payload = json.load(f)
             wrapped = base64.b64decode(payload["value"])
+            if not payload.get("passphrase", False):
+                return wrapped
+            if not get_passphrase_active():
+                logger.warning("Passphrase required for keystore entry %s", name)
+                return None
             return _unwrap_with_passphrase(wrapped)
         except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
             logger.warning("Failed to load keystore entry %s: %s", name, exc)
@@ -221,10 +257,9 @@ class _FileFallback(_Backend):
         """Remove the JSON file for *name* if it exists."""
         path = self._path(name)
         try:
-            if os.path.exists(path):
-                os.remove(path)
-        except OSError as exc:
-            logger.warning("Failed to delete keystore entry %s: %s", name, exc)
+            os.remove(path)
+        except FileNotFoundError:
+            pass
 
     def is_hardware_backed(self) -> bool:
         """Return ``False``; filesystem storage is not hardware-backed."""
@@ -277,7 +312,8 @@ class _AndroidKeystore(_Backend):
             ks.load(None)
 
             self._key_store = ks
-            self._hardware_backed = True
+            # Backend availability does not establish hardware backing.
+            self._hardware_backed = False
         except ImportError:
             logger.warning(
                 "pyjnius not available — Android KeyStore disabled, "
@@ -338,7 +374,8 @@ class _AndroidKeystore(_Backend):
         cipher = cipher_class.getInstance(self._CIPHER_ALGO)
         cipher.init(cipher_class.ENCRYPT_MODE, secret_key)
         iv = cipher.getIV()
-        encrypted = cipher.doFinal(material.tolist() if hasattr(material, 'tolist') else material)
+        wrapped = _wrap_with_passphrase(material)
+        encrypted = cipher.doFinal(wrapped)
 
         tag_len = 16
         ct = encrypted[:-tag_len]
@@ -348,11 +385,18 @@ class _AndroidKeystore(_Backend):
             "iv": base64.b64encode(iv).decode("ascii"),
             "ct": base64.b64encode(bytes(ct)).decode("ascii"),
             "tag": base64.b64encode(bytes(tag_blob)).decode("ascii"),
+            "passphrase": get_passphrase_active(),
         })
         p = os.path.join(self._data_dir, _KEYSTORE_DIR, f"{name}.json")
+        if os.path.exists(p):
+            raise FileExistsError(f"Keystore entry already exists: {name}")
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
             f.write(payload)
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
 
     def load(self, name: str) -> bytes | None:
         """Load and decrypt material for *name* via the Android KeyStore."""
@@ -369,14 +413,22 @@ class _AndroidKeystore(_Backend):
             if "iv" not in payload and "value" in payload:
                 logger.debug("Legacy keystore format detected for %s", name)
                 wrapped = base64.b64decode(payload["value"])
-                return _unwrap_with_passphrase(wrapped)
+                if payload.get("passphrase", False):
+                    wrapped = _unwrap_with_passphrase(wrapped) if get_passphrase_active() else None
+                return wrapped
             iv = base64.b64decode(payload["iv"])
             ct = base64.b64decode(payload["ct"])
+            tag = base64.b64decode(payload["tag"], validate=True)
+            if len(iv) != 12 or len(tag) != 16:
+                raise ValueError("Invalid Android keystore GCM payload")
         except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
             logger.warning("Failed to read keystore entry %s: %s", name, exc)
             return None
 
-        return self._decrypt_android_keystore(f"wol_{name}", iv, ct)
+        material = self._decrypt_android_keystore(f"wol_{name}", iv, ct + tag)
+        if material is not None and payload.get("passphrase", False):
+            return _unwrap_with_passphrase(material) if get_passphrase_active() else None
+        return material
 
     def _decrypt_android_keystore(self, alias: str, iv: bytes, ct: bytes) -> bytes | None:
         """Decrypt *ct* with KeyStore key *alias* using *iv*."""
@@ -405,14 +457,11 @@ class _AndroidKeystore(_Backend):
             alias = f"wol_{name}"
             try:
                 self._key_store.deleteEntry(alias)
-            except Exception:
-                pass
+            except Exception as exc:
+                raise OSError(f"Failed to delete Android key {name}") from exc
         p = os.path.join(self._data_dir, _KEYSTORE_DIR, f"{name}.json")
-        try:
-            if os.path.exists(p):
-                os.remove(p)
-        except OSError as exc:
-            logger.warning("Failed to delete keystore file %s: %s", name, exc)
+        if os.path.exists(p):
+            os.remove(p)
 
     def is_hardware_backed(self) -> bool:
         """Return whether the Android KeyStore backend is active."""
@@ -449,56 +498,97 @@ class _IosKeychain(_Backend):
         return self._fallback
 
     def _try_init_rubicon(self) -> None:
-        """Attempt to import rubicon-objc; log and fall back on failure."""
+        """Bind Security's C API; these symbols are not Objective-C classes."""
+        import ctypes as c
+
         try:
-            from rubicon.objc import (  # type: ignore[import-not-found]
-                ObjCClass,
-                ObjCInstance,
-                ns_from_py,
-                py_from_ns,
-            )
-
-            self._sec = type("_sec", (), {})()
-            self._sec.SecItemAdd = ObjCClass("SecItemAdd")
-            self._sec.SecItemCopyMatching = ObjCClass("SecItemCopyMatching")
-            self._sec.SecItemDelete = ObjCClass("SecItemDelete")
-            self._cf = type("_cf", (), {})()
-            self._cf.CFStringCreateWithBytes = ObjCClass("CFStringCreateWithBytes")
-            self._cf.CFDataCreate = ObjCClass("CFDataCreate")
-            self._cf.ObjCInstance = ObjCInstance
-            self._cf.ns_from_py = ns_from_py
-            self._cf.py_from_ns = py_from_ns
-            self._cf.ObjCClass = ObjCClass
-
-            self._hardware_backed = True
-        except ImportError:
-            logger.warning(
-                "rubicon-objc not available — iOS Keychain disabled, "
-                "falling back to filesystem.  Install with: "
-                "pip install rubicon-objc",
-            )
+            cf = c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+            sec = c.CDLL("/System/Library/Frameworks/Security.framework/Security")
+            ptr = c.c_void_p
+            size = c.c_long
+            signatures = {
+                "CFDictionaryCreateMutable": ([ptr, size, ptr, ptr], ptr),
+                "CFDictionarySetValue": ([ptr, ptr, ptr], None),
+                "CFStringCreateWithCString": ([ptr, c.c_char_p, c.c_uint32], ptr),
+                "CFDataCreate": ([ptr, ptr, size], ptr),
+                "CFDataGetLength": ([ptr], size),
+                "CFDataGetBytePtr": ([ptr], ptr),
+                "CFRelease": ([ptr], None),
+            }
+            for name, (args, result) in signatures.items():
+                fn = getattr(cf, name)
+                fn.argtypes, fn.restype = args, result
+            for name, args in (("SecItemAdd", [ptr, ptr]),
+                               ("SecItemCopyMatching", [ptr, c.POINTER(ptr)]),
+                               ("SecItemDelete", [ptr])):
+                fn = getattr(sec, name)
+                fn.argtypes, fn.restype = args, c.c_int32
+            self._constants = {
+                name: ptr.in_dll(sec, name).value for name in (
+                    "kSecClass", "kSecClassGenericPassword", "kSecAttrService",
+                    "kSecAttrAccount", "kSecAttrAccessible",
+                    "kSecAttrAccessibleWhenUnlockedThisDeviceOnly", "kSecValueData",
+                    "kSecReturnData", "kSecMatchLimit", "kSecMatchLimitOne")
+            }
+            self._true = ptr.in_dll(cf, "kCFBooleanTrue").value
+            self._cf, self._sec = cf, sec
+        except (OSError, AttributeError, ValueError) as exc:
+            logger.warning("iOS Keychain unavailable; using filesystem: %s", exc)
             self._fallback = _FileFallback(self._data_dir)
-        except Exception as exc:
-            logger.warning(
-                "iOS Keychain initialisation failed: %s — "
-                "falling back to filesystem storage.",
-                exc,
-            )
-            self._fallback = _FileFallback(self._data_dir)
 
-    def _make_query(self, name: str) -> dict:
-        """Build a Keychain query dictionary for *name*."""
-        objc_class = self._cf.ObjCClass
-        ns = self._cf.ns_from_py
-        return ns({
-            str(objc_class("kSecClass")): str(objc_class("kSecClassGenericPassword")),
-            str(objc_class("kSecAttrService")): "wol.keystore",
-            str(objc_class("kSecAttrAccount")): name,
-            str(objc_class("kSecAttrAccessible")): str(
-                objc_class("kSecAttrAccessibleWhenUnlockedThisDeviceOnly")
-            ),
-            str(objc_class("kSecUseDataProtectionKeychain")): True,
-        })
+    def _query(self, name: str, operation: str, material: bytes = b"") -> bytes | None:
+        """Execute a Keychain operation while keeping CF objects alive."""
+        import ctypes as c
+
+        cf, sec, keys = self._cf, self._sec, self._constants
+        query = cf.CFDictionaryCreateMutable(None, 0, None, None)
+        if not query:
+            raise OSError("Cannot allocate Keychain query")
+        owned = [query]
+
+        def string(value: str):
+            ref = cf.CFStringCreateWithCString(None, value.encode("utf-8"), 0x08000100)
+            if not ref:
+                raise OSError("Cannot allocate Keychain string")
+            owned.append(ref)
+            return ref
+
+        def put(key: str, value):
+            cf.CFDictionarySetValue(query, keys[key], value)
+
+        try:
+            put("kSecClass", keys["kSecClassGenericPassword"])
+            put("kSecAttrService", string("wol.keystore"))
+            put("kSecAttrAccount", string(name))
+            if operation == "store":
+                put("kSecAttrAccessible", keys["kSecAttrAccessibleWhenUnlockedThisDeviceOnly"])
+                buf = c.create_string_buffer(material)
+                data = cf.CFDataCreate(None, buf, len(material))
+                if not data:
+                    raise OSError("Cannot allocate Keychain data")
+                owned.append(data)
+                put("kSecValueData", data)
+                status = sec.SecItemAdd(query, None)
+            elif operation == "load":
+                put("kSecReturnData", self._true)
+                put("kSecMatchLimit", keys["kSecMatchLimitOne"])
+                result = c.c_void_p()
+                status = sec.SecItemCopyMatching(query, c.byref(result))
+                if status == 0 and result.value:
+                    owned.append(result.value)
+                    return c.string_at(cf.CFDataGetBytePtr(result), cf.CFDataGetLength(result))
+            else:
+                status = sec.SecItemDelete(query)
+            if status == -25300 and operation != "store":
+                return None
+            if status == -25299:
+                raise FileExistsError(f"Keychain entry already exists: {name}")
+            if status != 0:
+                raise OSError(f"Keychain {operation} failed (OSStatus {status})")
+            return None
+        finally:
+            for ref in reversed(owned):
+                cf.CFRelease(ref)
 
     def store(self, name: str, material: bytes) -> None:
         """Store *material* in the iOS Keychain under *name*."""
@@ -506,41 +596,15 @@ class _IosKeychain(_Backend):
             self._ensure_fallback().store(name, material)
             return
 
-        self.delete(name)
-
-        objc_class = self._cf.ObjCClass
-        query = self._make_query(name)
-
-        wrapped = _wrap_with_passphrase(material)
-        ns = self._cf.ns_from_py
-        query[str(objc_class("kSecValueData"))] = ns(bytes(wrapped))
-
-        try:
-            self._sec.SecItemAdd(query, None)
-        except Exception as exc:
-            logger.warning("iOS Keychain store failed for %s: %s", name, exc)
+        self._query(name, "store", _wrap_with_passphrase(material))
 
     def load(self, name: str) -> bytes | None:
         """Load and unwrap material for *name* from the iOS Keychain."""
         if self._sec is None:
             return self._ensure_fallback().load(name)
 
-        objc_class = self._cf.ObjCClass
-        query = self._make_query(name)
-        py_from_ns = self._cf.py_from_ns
-
-        query[str(objc_class("kSecReturnData"))] = True
-        query[str(objc_class("kSecMatchLimit"))] = str(objc_class("kSecMatchLimitOne"))
-
-        try:
-            result = self._sec.SecItemCopyMatching(query, None)
-            if result is None:
-                return None
-            wrapped = bytes(py_from_ns(result))
-            return _unwrap_with_passphrase(wrapped)
-        except Exception as exc:
-            logger.warning("iOS Keychain load failed for %s: %s", name, exc)
-            return None
+        wrapped = self._query(name, "load")
+        return _unwrap_with_passphrase(wrapped) if wrapped is not None else None
 
     def delete(self, name: str) -> None:
         """Delete the Keychain item for *name*."""
@@ -548,10 +612,7 @@ class _IosKeychain(_Backend):
             self._ensure_fallback().delete(name)
             return
 
-        try:
-            self._sec.SecItemDelete(self._make_query(name))
-        except Exception:
-            pass
+        self._query(name, "delete")
 
     def is_hardware_backed(self) -> bool:
         """Return whether the iOS Keychain backend is active."""
@@ -573,7 +634,8 @@ class KeyStore:
 
     def __init__(self, data_dir: str = "") -> None:
         """Select the platform-appropriate backend for *data_dir*."""
-        self._data_dir = data_dir
+        self._data_dir = os.path.abspath(data_dir) if data_dir else os.getcwd()
+        data_dir = self._data_dir
         if sys.platform == "android":
             backend: _Backend = _AndroidKeystore(data_dir)
         elif sys.platform == "ios":
