@@ -27,8 +27,7 @@ def write_version(version: str) -> None:
     version_path = os.path.join(get_project_root(), "wol_app", "_version.py")
     with open(version_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(
-            f'"""Build-time version stamp (auto-generated, do not edit manually).\n'
-            f'"""\n'
+            f'"""Build-time version stamp (auto-generated; do not edit manually)."""\n'
             f'\n'
             f'__version__ = "{version}"\n'
         )

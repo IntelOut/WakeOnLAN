@@ -28,6 +28,8 @@
 - Асинхронная отправка с таймаутом 10с
 - Crash-log: перехват и просмотр ошибок через long-press на иконке, очистка из диалога
 - Первый запуск требует отдельных, изначально пустых подтверждений соглашений и локальной обработки данных; отказ не сохраняется как согласие
+- Диалог первого запуска адаптируется к высоте экрана и прокручивается, если текст не помещается
+- Заголовок приложения остаётся в одну строку на узких экранах
 - Отзыв согласия на обработку ПД с удалением принадлежащих приложению данных и сообщением о частичной ошибке очистки
 - Отображение версии приложения в хэдере под подзаголовком
 - Локализация: английский + русский (автоопределение + ручной переключатель)
@@ -73,6 +75,7 @@ USER_AGREEMENT.md          # Пользовательское соглашени
 assets/
 ├── project.png            # Иконка приложения 512×512
 ├── icon.png               # Копия project.png
+├── icon_android.png       # Android adaptive foreground без дополнительного уменьшения
 ├── feature_graphic.png    # Промо-графика (1344×768)
 ├── icon256.png            # Иконка 256×256
 ├── PRIVACY_POLICY.html    # Политика конфиденциальности (HTML для сайта)
@@ -119,24 +122,30 @@ tools/
 
 ## Установка и сборка
 
+Текущая версия приложения: **0.8.2**. Краткая история изменений приведена в
+[CHANGELOG.md](CHANGELOG.md).
+
 # Установка зависимостей
 pip install -r requirements.txt
 
 # Android APK
 flet build apk --project WakeOnLAN \
-  --build-version 0.8.1 \
+  --build-version 0.8.2 \
   --bundle-id com.intelout.wakeonlan
 
 # Android AAB
 flet build aab --project WakeOnLAN \
-  --build-version 0.8.1 \
+  --build-version 0.8.2 \
   --bundle-id com.intelout.wakeonlan
 
 # Windows desktop
 flet build windows --project WakeOnLAN \
-  --build-version 0.8.1
+  --build-version 0.8.2
 
 APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build/windows/`.
+
+Скриншоты интерфейса находятся в [`screenshots/`](screenshots/); пересоздать их
+можно командой `python tools/make_screenshots.py`.
 
 ### GitHub Actions
 
@@ -152,11 +161,11 @@ APK появится в `build/apk/`, AAB в `build/aab/`, Windows exe в `build
 - `FTP_REMOTE_DIR` — удалённый каталог сайта, например `/public_html/legal/`
 
 # AAB (manual dispatch)
-gh workflow run build-aab.yml -f version=0.8.1 -f build_number=1
+gh workflow run build-aab.yml -f version=0.8.2 -f build_number=1
 
 # APK + GitHub Release (по тегу)
-git tag v0.8.1-android
-git push origin v0.8.1-android
+git tag v0.8.2-android
+git push origin v0.8.2-android
 
 # Legal pages are deployed from main when their HTML files change.
 # Configure the four FTP_* GitHub Actions secrets listed above.

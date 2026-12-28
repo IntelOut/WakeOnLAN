@@ -321,7 +321,10 @@ class WolApp:
         self._build_drawer()
         self._logo_image = ft.Image(src="project.png", width=64, height=64)
 
-        _title_text = ft.Text(self.s["app_title"], size=20, weight=ft.FontWeight.W_700)
+        _title_text = ft.Text(
+            self.s["app_title"], size=20, weight=ft.FontWeight.W_700,
+            max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+        )
         _subtitle_text = ft.Text(self.s["app_subtitle"], size=12,
                                   color=ft.Colors.GREY_500)
         _version_text = ft.Text(f"v{VERSION} (c) IntelOut", size=10, color=ft.Colors.GREY_400)

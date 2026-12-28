@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.2] — 2026-12-28
+
+### Changed
+- Make the first-launch consent dialog scrollable and keep it inside mobile screen margins.
+- Keep the app title on one line and truncate it cleanly when horizontal space is limited.
+- Use a full-size Android launcher icon with a dark adaptive-icon background.
+
 ## [0.8.1] — 2026-12-27
 
 ### Changed

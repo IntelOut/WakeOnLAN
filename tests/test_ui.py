@@ -2,6 +2,7 @@
 import asyncio
 from unittest.mock import MagicMock, patch
 
+import flet as ft
 import pytest
 
 from wol_app.models import Device
@@ -56,6 +57,8 @@ class TestWolApp:
         assert app.page is page
         assert app._sending is False
         assert app._loading is False
+        assert app._title_text.max_lines == 1
+        assert app._title_text.overflow == ft.TextOverflow.ELLIPSIS
 
     def test_save_device(self, patched_storage):
         page = _mock_page()

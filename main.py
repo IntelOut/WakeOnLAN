@@ -151,6 +151,8 @@ def _show_consent_flow(page: ft.Page) -> None:
             ft.TextButton(s[0]["accept"], on_click=_on_accept),
         ],
         actions_alignment=ft.MainAxisAlignment.END,
+        scrollable=True,
+        inset_padding=ft.Padding.symmetric(horizontal=16, vertical=20),
         on_dismiss=_on_dismiss,
     )
     page.add(

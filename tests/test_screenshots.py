@@ -81,7 +81,7 @@ def test_script_constants_match():
     assert os.path.isdir(assets_dir), f"Assets dir missing: {assets_dir}"
     assert os.path.isdir(output_dir), f"Output dir missing: {output_dir}"
 
-    for icon in ("project.png", "icon.png"):
+    for icon in ("project.png", "icon.png", "icon_android.png"):
         assert os.path.isfile(os.path.join(assets_dir, icon)), f"Missing {icon}"
 
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "wol_app"
-version = "0.8.1"
+version = "0.8.2"
 description = "Wake-on-LAN Android app"
 requires-python = ">=3.12"
 dependencies = [
@@ -32,6 +32,9 @@ packages = ["wol_app"]
 
 [tool.flet.android.manifest_application]
 allowBackup = false
+
+[tool.flet.android]
+adaptive_icon_background = "#192C3F"
 
 [tool.ruff]
 target-version = "py313"

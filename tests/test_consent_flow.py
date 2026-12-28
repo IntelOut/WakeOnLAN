@@ -20,6 +20,8 @@ def test_consent_checkboxes_start_unchecked_and_decline_does_not_accept(patched_
     with patch.object(main, "_start_app") as start:
         main._show_consent_flow(page)
         dlg = page.show_dialog.call_args.args[0]
+        assert dlg.scrollable is True
+        assert dlg.inset_padding == ft.Padding.symmetric(horizontal=16, vertical=20)
         checks = [control for control in dlg.content.controls if isinstance(control, ft.Checkbox)]
         assert len(checks) == 2
         assert all(control.value is False for control in checks)
