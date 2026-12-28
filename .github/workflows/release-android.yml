@@ -147,7 +147,8 @@ jobs:
             if echo "$MANIFEST" | grep -Eq 'A: android:allowBackup\([^)]*\)=\(type 0x12\)0x0([[:space:]]|$)'; then
               echo "PASS: allowBackup=false found"
             else
-              echo "WARNING: compiled manifest does not expose allowBackup=false"
+              echo "FAIL: allowBackup not set to false"
+              exit 1
             fi
             for PERM in "INTERNET" "ACCESS_NETWORK_STATE" "VIBRATE"; do
               if echo "$MANIFEST" | grep -Fq "android.permission.$PERM"; then
