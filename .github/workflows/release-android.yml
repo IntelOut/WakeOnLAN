@@ -137,24 +137,21 @@ jobs:
         run: |
           APK=$(ls build/apk/*.apk 2>/dev/null | head -1)
           if [ -n "$APK" ]; then
-            if command -v aapt2 &>/dev/null; then
-              aapt2 dump badging "$APK" 2>/dev/null | grep -E "uses-permission|allowBackup|application-label"
-            elif command -v aapt &>/dev/null; then
-              aapt dump badging "$APK" 2>/dev/null | grep -E "uses-permission|allowBackup|application-label"
-            else
-              PACKAGE=$(unzip -p "$APK" "AndroidManifest.xml" 2>/dev/null | strings)
-              echo "=== AndroidManifest strings ==="
-              echo "$PACKAGE"
+            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)
+            if [ -z "$AAPT" ]; then
+              echo "ERROR: aapt not found in Android SDK build-tools"
+              exit 1
             fi
-            PACKAGE=$(unzip -p "$APK" "AndroidManifest.xml" 2>/dev/null | strings)
-            if echo "$PACKAGE" | grep -q "allowBackup=false"; then
+            MANIFEST=$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)
+            echo "$MANIFEST"
+            if echo "$MANIFEST" | grep -Eq 'A: android:allowBackup\([^)]*\)=\(type 0x12\)0x0([[:space:]]|$)'; then
               echo "PASS: allowBackup=false found"
             else
               echo "FAIL: allowBackup not set to false"
               exit 1
             fi
             for PERM in "INTERNET" "ACCESS_NETWORK_STATE" "VIBRATE"; do
-              if echo "$PACKAGE" | grep -q "$PERM"; then
+              if echo "$MANIFEST" | grep -Fq "android.permission.$PERM"; then
                 echo "PASS: permission $PERM found"
               else
                 echo "FAIL: permission $PERM missing"
