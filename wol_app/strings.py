@@ -173,7 +173,7 @@ def _android_locale_from_jnius() -> str | None:
         locale = autoclass("java.util.Locale")
         raw = str(locale.getDefault())
         if raw:
-            lang = raw.split("_")[0].lower()
+            lang = raw.split("_", maxsplit=1)[0].lower()
             if lang in _TABLES:
                 return lang
     except ImportError:
