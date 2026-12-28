@@ -12,7 +12,8 @@
 Лендинг и юридические документы публикуются через GitHub Pages:
 [intelout.github.io/WakeOnLAN](https://intelout.github.io/WakeOnLAN/).
 Workflow `.github/workflows/pages.yml` обновляет сайт при изменениях его файлов
-в `main` или запускается вручную из GitHub Actions.
+в `main` или запускается вручную из GitHub Actions. Перед первым запуском в
+настройках репозитория выберите `Settings → Pages → Source: GitHub Actions`.
 
 ## Функции
 
