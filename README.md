@@ -7,6 +7,13 @@
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue?logo=python)](https://python.org)
 [![Flet](https://img.shields.io/badge/flet-%E2%89%A51.1.4-2ea44f)](https://flet.dev)
 
+## Сайт проекта
+
+Лендинг и юридические документы публикуются через GitHub Pages:
+[intelout.github.io/WakeOnLAN](https://intelout.github.io/WakeOnLAN/).
+Workflow `.github/workflows/pages.yml` обновляет сайт при изменениях его файлов
+в `main` или запускается вручную из GitHub Actions.
+
 ## Функции
 
 - Отправка WOL magic packet по UDP broadcast
