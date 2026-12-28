@@ -9,7 +9,7 @@ description = "Wake-on-LAN Android app"
 requires-python = ">=3.12"
 dependencies = [
     "flet==1.1.4",
-    "cryptography==48.0.1",
+    "cryptography==48.0.0",
 ]
 
 [project.optional-dependencies]

@@ -1,2 +1,2 @@
 flet==1.1.4
-cryptography==48.0.1
+cryptography==48.0.0
